@@ -5,8 +5,8 @@ existe ahi, la invitacion carga el de esta carpeta.
   portada-fondo.png      Portada: arco con arboles y luces (ancho completo)
   portada-pareja.png     Portada: pareja sobre el borde inferior del arco
   portada-casita.png     Detalles del evento (fecha, hora, lugar)
-  fondo-grass.png        Pasto (se repite dos veces)
-  separador-flores.png   Sobre la union de los dos pastos
+  fondo-grass.png        Pasto, transicion entre detalles e itinerario
+  separador-flores.png   (sin uso: no es parte del diseno)
   itinerario-luces.png   Guirnalda sobre el titulo "Itinerario"
   icono-anillos.png      Itinerario: Ceremonia (60x60)
   icono-copas.png        Itinerario: Brindis       (falta: se ve un icono lucide)

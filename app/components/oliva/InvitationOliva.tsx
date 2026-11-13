@@ -6,7 +6,15 @@
 // no existe ahí (la carpeta del cliente arranca vacía), caen a las del demo.
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Clock, MapPin, Music, Sparkles, UtensilsCrossed, Wine } from "lucide-react";
+import {
+  CalendarDays,
+  Clock,
+  MapPin,
+  Music,
+  Sparkles,
+  UtensilsCrossed,
+  Wine,
+} from "lucide-react";
 import { useMusic } from "@/app/components/shared/useMusic";
 import { venueFor } from "@/lib/venue";
 import { coupleFor } from "@/lib/couple";
@@ -42,10 +50,20 @@ const HORA = "4:00 PM";
 const WHATSAPP = "51993092110";
 
 const ITINERARIO = [
-  { file: "icono-anillos.png", hora: "4:00pm", nombre: "Ceremonia", Icon: Sparkles },
-  { file: "icono-copas.png", hora: "4:30pm", nombre: "Brindis", Icon: Wine },
-  { file: "icono-plato.png", hora: "5:00pm", nombre: "Hora de la comida", Icon: UtensilsCrossed },
-  { file: "icono-baile.png", hora: "6:00pm", nombre: "Baile", Icon: Music },
+  {
+    file: "icono-anillos.png",
+    hora: "4:00PM",
+    nombre: "Ceremonia",
+    Icon: Sparkles,
+  },
+  { file: "icono-copas.png", hora: "4:30PM", nombre: "Brindis", Icon: Wine },
+  {
+    file: "icono-plato.png",
+    hora: "5:00PM",
+    nombre: "Hora de la comida",
+    Icon: UtensilsCrossed,
+  },
+  { file: "icono-baile.png", hora: "6:00PM", nombre: "Baile", Icon: Music },
 ];
 
 const COLORES = [
@@ -76,7 +94,8 @@ function GardenImg({
   loading?: "lazy" | "eager";
 }) {
   const sources = [`${photosPath}/${file}`];
-  if (photosPath !== DEMO_PHOTOS_PATH) sources.push(`${DEMO_PHOTOS_PATH}/${file}`);
+  if (photosPath !== DEMO_PHOTOS_PATH)
+    sources.push(`${DEMO_PHOTOS_PATH}/${file}`);
   const [idx, setIdx] = useState(0);
   const ref = useRef<HTMLImageElement>(null);
 
@@ -104,7 +123,13 @@ function GardenImg({
 
 // ─── Reveal (clases .reveal de globals.css) ──────────────────────────────────
 
-function Reveal({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
+function Reveal({
+  children,
+  style,
+}: {
+  children: React.ReactNode;
+  style?: React.CSSProperties;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
   useEffect(() => {
@@ -117,7 +142,7 @@ function Reveal({ children, style }: { children: React.ReactNode; style?: React.
           io.disconnect();
         }
       },
-      { threshold: 0.15, rootMargin: "0px 0px -40px 0px" }
+      { threshold: 0.15, rootMargin: "0px 0px -40px 0px" },
     );
     io.observe(el);
     return () => io.disconnect();
@@ -140,16 +165,32 @@ function Leaf({ flip = false }: { flip?: boolean }) {
       aria-hidden="true"
       style={{ display: "block", transform: flip ? "scaleX(-1)" : undefined }}
     >
-      <path d="M1 11 H8" stroke={GREEN_DARK} strokeWidth="1.4" strokeLinecap="round" />
+      <path
+        d="M1 11 H8"
+        stroke={GREEN_DARK}
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
       <path d="M7 11 C 14 1, 29 0, 39 11 C 29 22, 14 21, 7 11 Z" fill={GREEN} />
-      <path d="M9 11 C 18 9, 27 9, 35 11" stroke={GREEN_DARK} strokeWidth="1" fill="none" />
+      <path
+        d="M9 11 C 18 9, 27 9, 35 11"
+        stroke={GREEN_DARK}
+        strokeWidth="1"
+        fill="none"
+      />
     </svg>
   );
 }
 
 // ─── Botón flotante de música (lo importa también la galería) ────────────────
 
-export function MusicFab({ playing, onToggle }: { playing: boolean; onToggle: () => void }) {
+export function MusicFab({
+  playing,
+  onToggle,
+}: {
+  playing: boolean;
+  onToggle: () => void;
+}) {
   return (
     <button
       className={`music-fab ${playing ? "is-on" : "is-off"}`}
@@ -210,14 +251,12 @@ const pillStyle: React.CSSProperties = {
   boxShadow: "0 6px 16px rgba(196, 113, 74, 0.3)",
 };
 
-// ─── 1. Portada (cover gate) ─────────────────────────────────────────────────
+// ─── 1. Portada (primera sección, sin pantalla de entrada) ──────────────────
 
-function CoverGate({
-  onOpen,
+function PortadaSection({
   demo,
   photosPath,
 }: {
-  onOpen: () => void;
   demo: boolean;
   photosPath: string;
 }) {
@@ -225,7 +264,7 @@ function CoverGate({
   const venue = venueFor(demo);
   const nameStyle: React.CSSProperties = {
     fontFamily: TITLE_FONT,
-    fontSize: "clamp(42px, 12vw, 64px)",
+    fontSize: "clamp(48px, 13vw, 72px)",
     color: GREEN_DARK,
     lineHeight: 1,
     margin: 0,
@@ -233,39 +272,13 @@ function CoverGate({
   };
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        margin: "0 auto",
-        maxWidth: 430,
-        zIndex: 100,
-        background: BG,
-        overflowY: "auto",
-        overflowX: "hidden",
-      }}
-    >
+    <section style={{ background: BG }}>
       <div style={{ position: "relative" }}>
         <GardenImg
           photosPath={photosPath}
           file="portada-fondo.png"
           loading="eager"
           style={{ width: "100%" }}
-        />
-        <GardenImg
-          photosPath={photosPath}
-          file="portada-pareja.png"
-          alt={couple.amp}
-          loading="eager"
-          style={{
-            position: "absolute",
-            zIndex: 2,
-            bottom: 0,
-            left: "50%",
-            transform: "translateX(-50%)",
-            width: "70%",
-            maxWidth: 300,
-          }}
         />
         {/* Funde la arena del dibujo con el beige del fondo. */}
         <div
@@ -282,11 +295,26 @@ function CoverGate({
         />
       </div>
 
-      <div style={{ textAlign: "center", padding: "22px 24px 56px" }}>
+      {/* La pareja va en el flujo, subida para pisar el borde inferior del arco. */}
+      <GardenImg
+        photosPath={photosPath}
+        file="portada-pareja.png"
+        alt={couple.amp}
+        loading="eager"
+        style={{
+          position: "relative",
+          zIndex: 2,
+          width: "65%",
+          maxWidth: 280,
+          margin: "-22% auto 0",
+        }}
+      />
+
+      <div style={{ textAlign: "center", padding: "22px 24px 48px" }}>
         <p
           style={{
             fontFamily: TITLE_FONT,
-            fontSize: "clamp(28px, 8vw, 42px)",
+            fontSize: "clamp(22px, 6vw, 30px)",
             color: GREEN_DARK,
             margin: "0 0 14px",
           }}
@@ -308,7 +336,7 @@ function CoverGate({
             style={{
               fontFamily: TITLE_FONT,
               fontSize: "clamp(30px, 8vw, 44px)",
-              color: GREEN_DARK,
+              color: GREEN,
               lineHeight: 1,
             }}
           >
@@ -321,7 +349,7 @@ function CoverGate({
         <p
           style={{
             fontFamily: SUB_FONT,
-            fontSize: "clamp(14px, 4vw, 18px)",
+            fontSize: "clamp(13px, 3.5vw, 16px)",
             color: TEXT,
             margin: "22px 0 0",
             lineHeight: 1.5,
@@ -335,25 +363,27 @@ function CoverGate({
         <p
           style={{
             fontFamily: TITLE_FONT,
-            fontSize: "clamp(22px, 6vw, 32px)",
+            fontSize: "clamp(20px, 5.5vw, 28px)",
             color: GREEN_DARK,
-            margin: "26px 0 18px",
+            margin: "26px 0 0",
           }}
         >
           ¡Estás invitado!
         </p>
-
-        <button type="button" onClick={onOpen} style={pillStyle}>
-          Abrir invitación
-        </button>
       </div>
-    </div>
+    </section>
   );
 }
 
 // ─── 2. Detalles del evento (casita) ─────────────────────────────────────────
 
-function DetallesSection({ demo, photosPath }: { demo: boolean; photosPath: string }) {
+function DetallesSection({
+  demo,
+  photosPath,
+}: {
+  demo: boolean;
+  photosPath: string;
+}) {
   const venue = venueFor(demo);
   const rows = [
     { Icon: CalendarDays, text: FECHA },
@@ -369,40 +399,61 @@ function DetallesSection({ demo, photosPath }: { demo: boolean; photosPath: stri
   };
 
   return (
-    <section style={{ position: "relative", background: "#396125" }}>
-      <GardenImg photosPath={photosPath} file="portada-casita.png" style={{ width: "100%" }} />
-      <div
-        style={{
-          position: "absolute",
-          left: 16,
-          right: 16,
-          bottom: 16,
-        }}
-      >
+    <section style={{ background: BG }}>
+      <GardenImg
+        photosPath={photosPath}
+        file="portada-casita.png"
+        style={{ width: "100%" }}
+      />
+      <div style={{ padding: "24px 16px 40px" }}>
         <Reveal>
           <div
             style={{
-              background: "rgba(245, 230, 200, 0.94)",
+              background: "#fbf3e2",
+              border: `1px solid rgba(74, 124, 53, 0.25)`,
               borderRadius: 16,
               padding: "20px 18px",
-              boxShadow: "0 10px 24px rgba(0, 0, 0, 0.18)",
+              boxShadow: "0 6px 18px rgba(58, 42, 26, 0.08)",
               fontFamily: BODY_FONT,
               color: TEXT,
             }}
           >
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
+            <ul
+              style={{
+                listStyle: "none",
+                margin: 0,
+                padding: 0,
+                display: "grid",
+                gap: 10,
+              }}
+            >
               {rows.map(({ Icon, text }) => (
                 <li
                   key={text}
-                  style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15 }}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    fontSize: 15,
+                  }}
                 >
-                  <Icon size={20} color={GREEN_DARK} aria-hidden="true" style={{ flexShrink: 0 }} />
+                  <Icon
+                    size={20}
+                    color={GREEN_DARK}
+                    aria-hidden="true"
+                    style={{ flexShrink: 0 }}
+                  />
                   <span>{text}</span>
                 </li>
               ))}
             </ul>
             <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
-              <a href={venue.mapsUrl} target="_blank" rel="noopener noreferrer" style={linkStyle}>
+              <a
+                href={venue.mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={linkStyle}
+              >
                 Ver en maps
               </a>
               <a
@@ -421,27 +472,17 @@ function DetallesSection({ demo, photosPath }: { demo: boolean; photosPath: stri
   );
 }
 
-// ─── 3. Pasto + separador de flores ──────────────────────────────────────────
+// ─── 3. Pasto (transición entre detalles e itinerario) ──────────────────────
 
 function GrassSection({ photosPath }: { photosPath: string }) {
   return (
-    <section aria-hidden="true" style={{ position: "relative", background: "#3c6028" }}>
-      <GardenImg photosPath={photosPath} file="fondo-grass.png" style={{ width: "100%" }} />
-      <GardenImg photosPath={photosPath} file="fondo-grass.png" style={{ width: "100%" }} />
-      {/* El separador va sobre la unión de los dos pastos. */}
+    <div aria-hidden="true" style={{ background: "#3c6028" }}>
       <GardenImg
         photosPath={photosPath}
-        file="separador-flores.png"
-        style={{
-          position: "absolute",
-          left: 0,
-          top: "50%",
-          transform: "translateY(-50%)",
-          width: "100%",
-          zIndex: 1,
-        }}
+        file="fondo-grass.png"
+        style={{ width: "100%" }}
       />
-    </section>
+    </div>
   );
 }
 
@@ -449,100 +490,128 @@ function GrassSection({ photosPath }: { photosPath: string }) {
 
 function ItinerarioSection({ photosPath }: { photosPath: string }) {
   return (
-    <section style={{ position: "relative", background: BG, padding: "8px 24px 56px" }}>
-      {/* Borde ondulado sobre el pasto. */}
-      <svg
-        viewBox="0 0 1200 60"
-        preserveAspectRatio="none"
+    <>
+      {/* Borde ondulado: se sube 80px para quedar encima del final del pasto. */}
+      <div
         aria-hidden="true"
         style={{
-          position: "absolute",
-          left: 0,
-          top: -39,
+          position: "relative",
           width: "100%",
-          height: 40,
-          display: "block",
+          overflow: "hidden",
+          lineHeight: 0,
+          marginTop: -80,
+          marginBottom: "-1px",
         }}
       >
-        <path
-          d="M0,30 Q150,0 300,30 Q450,60 600,30 Q750,0 900,30 Q1050,60 1200,30 L1200,60 L0,60 Z"
-          fill={BG}
-        />
-      </svg>
-
-      <Reveal style={{ textAlign: "center" }}>
-        <GardenImg
-          photosPath={photosPath}
-          file="itinerario-luces.png"
-          style={{ width: "80%", maxWidth: 320, margin: "0 auto" }}
-        />
-        <h2
-          style={{
-            fontFamily: TITLE_FONT,
-            fontSize: "clamp(32px, 9vw, 48px)",
-            color: GREEN_DARK,
-            fontWeight: "normal",
-            margin: "4px 0 20px",
-          }}
+        <svg
+          viewBox="0 0 1200 80"
+          preserveAspectRatio="none"
+          style={{ width: "100%", height: "80px", display: "block" }}
         >
-          Itinerario
-        </h2>
-      </Reveal>
+          <path
+            d="M0,40 C200,80 400,0 600,40 C800,80 1000,0 1200,40 L1200,80 L0,80 Z"
+            fill={BG}
+          />
+        </svg>
+      </div>
 
-      <ol style={{ listStyle: "none", margin: "0 auto", padding: 0, maxWidth: 340 }}>
-        {ITINERARIO.map(({ file, hora, nombre, Icon }, i) => (
-          <li
-            key={file}
+      <section
+        style={{ position: "relative", background: BG, padding: "0 24px 56px" }}
+      >
+        <Reveal style={{ textAlign: "center" }}>
+          <GardenImg
+            photosPath={photosPath}
+            file="itinerario-luces.png"
+            style={{ width: "85%", maxWidth: 340, margin: "0 auto" }}
+          />
+          <h2
             style={{
-              borderTop: i === 0 ? "none" : `2px dotted ${GREEN}`,
-              padding: "16px 0",
+              fontFamily: TITLE_FONT,
+              fontSize: "clamp(32px, 9vw, 48px)",
+              color: GREEN_DARK,
+              fontWeight: "normal",
+              textAlign: "center",
+              margin: "4px 0 20px",
             }}
           >
-            <Reveal
+            Itinerario
+          </h2>
+        </Reveal>
+
+        <ol
+          style={{
+            listStyle: "none",
+            margin: "0 auto",
+            padding: 0,
+            maxWidth: 340,
+          }}
+        >
+          {ITINERARIO.map(({ file, hora, nombre, Icon }, i) => (
+            <li
+              key={file}
               style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 60px 1fr",
-                alignItems: "center",
-                gap: 16,
+                borderTop: i === 0 ? "none" : `1px dashed ${GREEN}`,
+                padding: "16px 0",
               }}
             >
-              <span
+              <Reveal
                 style={{
-                  fontFamily: TITLE_FONT,
-                  fontSize: "clamp(22px, 6vw, 28px)",
-                  color: GREEN_DARK,
-                  textAlign: "right",
+                  display: "grid",
+                  gridTemplateColumns: "1fr 50px 1fr",
+                  alignItems: "center",
+                  gap: 16,
                 }}
               >
-                {hora}
-              </span>
-              <GardenImg
-                photosPath={photosPath}
-                file={file}
-                alt=""
-                style={{ width: 60, height: 60, objectFit: "contain" }}
-                fallback={
-                  <span
-                    style={{
-                      width: 60,
-                      height: 60,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Icon size={40} color={GREEN_DARK} strokeWidth={1.6} aria-hidden="true" />
-                  </span>
-                }
-              />
-              <span style={{ fontFamily: BODY_FONT, fontSize: 15, color: TEXT, lineHeight: 1.3 }}>
-                {nombre}
-              </span>
-            </Reveal>
-          </li>
-        ))}
-      </ol>
-    </section>
+                <span
+                  style={{
+                    fontFamily: TITLE_FONT,
+                    fontSize: "clamp(20px, 5vw, 26px)",
+                    color: GREEN_DARK,
+                    textAlign: "right",
+                  }}
+                >
+                  {hora}
+                </span>
+                <GardenImg
+                  photosPath={photosPath}
+                  file={file}
+                  alt=""
+                  style={{ width: 50, height: 50, objectFit: "contain" }}
+                  fallback={
+                    <span
+                      style={{
+                        width: 50,
+                        height: 50,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Icon
+                        size={34}
+                        color={GREEN_DARK}
+                        strokeWidth={1.6}
+                        aria-hidden="true"
+                      />
+                    </span>
+                  }
+                />
+                <span
+                  style={{
+                    fontFamily: BODY_FONT,
+                    fontSize: 16,
+                    color: TEXT,
+                    lineHeight: 1.3,
+                  }}
+                >
+                  {nombre}
+                </span>
+              </Reveal>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </>
   );
 }
 
@@ -550,7 +619,9 @@ function ItinerarioSection({ photosPath }: { photosPath: string }) {
 
 function VestimentaSection({ photosPath }: { photosPath: string }) {
   return (
-    <section style={{ position: "relative", padding: "56px 18px", background: SKY }}>
+    <section
+      style={{ position: "relative", padding: "56px 18px", background: SKY }}
+    >
       <GardenImg
         photosPath={photosPath}
         file="fondo-cielo-1.png"
@@ -583,7 +654,15 @@ function VestimentaSection({ photosPath }: { photosPath: string }) {
           >
             Código de vestimenta
           </h2>
-          <p style={{ fontFamily: BODY_FONT, fontSize: 15, color: TEXT, margin: "0 0 20px", lineHeight: 1.5 }}>
+          <p
+            style={{
+              fontFamily: BODY_FONT,
+              fontSize: 15,
+              color: TEXT,
+              margin: "0 0 20px",
+              lineHeight: 1.5,
+            }}
+          >
             Nos encantaría verte con cualquiera de estos colores
           </p>
 
@@ -673,7 +752,7 @@ function ReservaSection() {
     window.open(
       `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(lines.join("\n"))}`,
       "_blank",
-      "noopener,noreferrer"
+      "noopener,noreferrer",
     );
   };
 
@@ -754,16 +833,22 @@ function ReservaSection() {
               value={nombre}
               onChange={(e) => {
                 setNombre(e.target.value);
-                if (errors.nombre) setErrors((x) => ({ ...x, nombre: undefined }));
+                if (errors.nombre)
+                  setErrors((x) => ({ ...x, nombre: undefined }));
               }}
               aria-invalid={!!errors.nombre}
-              style={{ ...inputStyle, borderColor: errors.nombre ? "#b5523a" : inputStyle.borderColor }}
+              style={{
+                ...inputStyle,
+                borderColor: errors.nombre ? "#b5523a" : inputStyle.borderColor,
+              }}
             />
             {errors.nombre && <p style={errorStyle}>{errors.nombre}</p>}
           </div>
 
           <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
-            <legend style={{ ...labelStyle, padding: 0 }}>¿Nos acompañarás?</legend>
+            <legend style={{ ...labelStyle, padding: 0 }}>
+              ¿Nos acompañarás?
+            </legend>
             {(
               [
                 ["si", "Sí claro, ahí estaré"],
@@ -781,7 +866,12 @@ function ReservaSection() {
                     setRsvp(value);
                     setErrors((x) => ({ ...x, rsvp: undefined }));
                   }}
-                  style={{ accentColor: TERRACOTA, width: 18, height: 18, margin: 0 }}
+                  style={{
+                    accentColor: TERRACOTA,
+                    width: 18,
+                    height: 18,
+                    margin: 0,
+                  }}
                 />
                 {text}
               </label>
@@ -826,9 +916,18 @@ function ReservaSection() {
 
 // ─── 7. Cierre ───────────────────────────────────────────────────────────────
 
-function CierreSection({ demo, photosPath }: { demo: boolean; photosPath: string }) {
+function CierreSection({
+  demo,
+  photosPath,
+}: {
+  demo: boolean;
+  photosPath: string;
+}) {
   const couple = coupleFor(demo);
-  const white: React.CSSProperties = { color: "#ffffff", textShadow: "0 2px 10px rgba(0, 40, 90, 0.25)" };
+  const white: React.CSSProperties = {
+    color: "#ffffff",
+    textShadow: "0 2px 10px rgba(0, 40, 90, 0.25)",
+  };
   return (
     <section style={{ position: "relative", paddingTop: 32 }}>
       <Reveal style={{ textAlign: "center", padding: "0 24px 28px" }}>
@@ -843,7 +942,15 @@ function CierreSection({ demo, photosPath }: { demo: boolean; photosPath: string
         >
           ¡Muchas gracias!
         </h2>
-        <p style={{ ...white, fontFamily: BODY_FONT, fontSize: 16, lineHeight: 1.5, margin: "0 0 18px" }}>
+        <p
+          style={{
+            ...white,
+            fontFamily: BODY_FONT,
+            fontSize: 16,
+            lineHeight: 1.5,
+            margin: "0 0 18px",
+          }}
+        >
           No podemos esperar para celebrar ese día contigo
         </p>
         <p
@@ -888,7 +995,7 @@ function DemoBanner() {
   if (!visible) return null;
 
   const waLink = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(
-    "¡Hola! Me gusta el diseño Oliva y quiero una invitación como esta."
+    "¡Hola! Me gusta el diseño Oliva y quiero una invitación como esta.",
   )}`;
 
   return (
@@ -954,23 +1061,18 @@ export default function InvitationOliva({
   photosPath?: string;
   musicSrc?: string;
 }) {
-  const [opened, setOpened] = useState(false);
-  const { playing, play, toggle } = useMusic(musicSrc, DESIGN_ID);
+  // Sin pantalla de entrada: la música no arranca sola (los navegadores lo
+  // bloquean sin un gesto); el FAB queda para que el invitado la active.
+  const { playing, toggle } = useMusic(musicSrc, DESIGN_ID);
   const hasMusic = useFileExists(musicSrc);
-
-  const handleOpen = () => {
-    setOpened(true);
-    if (hasMusic) play();
-    window.scrollTo({ top: 0 });
-  };
 
   return (
     <div id="invitation-root" style={{ background: BG }}>
       {demo && <DemoBanner />}
-      {!opened && <CoverGate onOpen={handleOpen} demo={demo} photosPath={photosPath} />}
-      {opened && hasMusic && <MusicFab playing={playing} onToggle={toggle} />}
+      {hasMusic && <MusicFab playing={playing} onToggle={toggle} />}
 
       <main style={{ position: "relative", zIndex: 1 }}>
+        <PortadaSection demo={demo} photosPath={photosPath} />
         <DetallesSection demo={demo} photosPath={photosPath} />
         <GrassSection photosPath={photosPath} />
         <ItinerarioSection photosPath={photosPath} />
