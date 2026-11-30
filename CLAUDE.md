@@ -137,6 +137,7 @@ Negocio de invitaciones digitales. `/` es el catálogo de diseños (fondo verde 
 
 ## Supabase (proyecto `chbtejzilpvakdjevxnw`)
 
+- **Tabla `invitaciones`** (29 nov 2026; base de datos para el futuro panel, todavía SIN conectar a ningún diseño): `supabase/migrations/001_invitaciones.sql` (esquema, triggers, RLS, `expirar_invitaciones()`) y `002_seed_invitaciones.sql` (qori/israel-y-marisol, chosas/israel-y-marisol, kpop-guerreras/emilia). Detalle y pasos en `supabase/README.md`. Decisiones: **único por `(diseno, slug)`, no por `slug`** (israel-y-marisol existe en varios diseños); `expirar_invitaciones()` borra (lógico) 30 días después de `expirada_en`, nunca en la misma corrida en que expira; el login del panel usará Supabase Auth sin tabla propia, así que hay que **desactivar los registros públicos** (cualquier `authenticated` puede escribir). Probadas localmente con PGlite; **pendiente que el usuario las corra en el SQL Editor**.
 - Tabla `photos` (`id`, `url`, `uploader_name`, `created_at`, `design`, `invitation`, `file_type`, `file_size`, `expires_at`) y bucket público `wedding-photos` — creados y verificados end-to-end (migración `design` ejecutada el 10 jul 2026; las filas previas quedaron como `'oliva'`).
 - Multi-diseño y multi-cliente: cada foto lleva `design` (default `'oliva'`) e `invitation` (default `'demo'`); los archivos del bucket van en `<design>/<invitation>/` (p. ej. `tortuga-tropical/israel-y-marisol/foto-*.jpg`, 8 sep 2026) para poder borrar de una vez todo lo de un cliente desde Storage; las subidas anteriores a esa fecha quedaron en `<design>/`; los archivos del bucket van en subcarpetas por diseño con prefijo por tipo (`oliva/foto-*.jpg`, `oliva/video-*.mp4`). La subida y la galería filtran por el `DESIGN_ID` de su componente.
 - RLS: `anon` puede insertar y leer; no puede borrar ni actualizar (verificado el 11 jul 2026 probando PATCH/DELETE con la anon key). Para borrar fotos usar el dashboard.
@@ -178,6 +179,7 @@ Negocio de invitaciones digitales. `/` es el catálogo de diseños (fondo verde 
 
 ## Pendientes
 
+- [ ] **Correr `supabase/migrations/001_invitaciones.sql` y luego `002_seed_invitaciones.sql`** en el SQL Editor, y desactivar "Allow new users to sign up" en Authentication (ver `supabase/README.md`)
 - [ ] **Ejecutar la migración `invitation`** (final de `supabase/setup.sql`) — al 8 sep 2026 la columna NO existe. **Es bloqueante**: por decisión del usuario la galería NO tiene fallback, así que hasta ejecutarla las 6 galerías muestran el aviso "No pudimos cargar los recuerdos" (error 42703). Correrla ANTES de que termine el deploy
 
 - [ ] **Ejecutar en el SQL Editor la migración `expires_at`** (sección final de `supabase/setup.sql`: columna `expires_at`, índice `photos_uploader_design_idx` y backfill de `tortuga-tropical` al 27/09/2026). Hasta hacerlo, el panel muestra "Sin fecha de expiración" y `/api/cleanup-expired` no encuentra nada
