@@ -34,6 +34,7 @@ const FILTROS: { id: Filtro | "bautizos" | "quinceaneros"; label: string; pronto
   { id: "todas", label: "Todas" },
   { id: "boda", label: "Bodas" },
   { id: "cumpleanos", label: "Cumpleaños" },
+  { id: "evento", label: "Eventos" },
   { id: "bautizos", label: "Bautizos", pronto: true },
   { id: "quinceaneros", label: "Quinceañeros", pronto: true },
 ];

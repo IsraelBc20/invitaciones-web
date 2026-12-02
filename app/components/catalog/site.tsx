@@ -84,6 +84,7 @@ export const SITE_CSS = `
 const CATEGORIAS_FOOTER: { id: Categoria; label: string }[] = [
   { id: "boda", label: "Bodas" },
   { id: "cumpleanos", label: "Cumpleaños" },
+  { id: "evento", label: "Eventos" },
 ];
 
 /**
