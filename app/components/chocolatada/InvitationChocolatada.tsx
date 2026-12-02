@@ -4,12 +4,15 @@
 // familiares. Por ahora solo existe la portada (Gate); al abrirla se muestra
 // un placeholder hasta que se armen las demás secciones.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useMusic } from "@/app/components/shared/useMusic";
 import { Snowflake } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
 
 const WHATSAPP = "51993092110";
 const DEMO_PHOTOS_PATH = "/chocolatada-demo/photos";
+const DESIGN_ID = "chocolatada";
+export const MUSIC_SRC = "/chocolatada-demo/music.mp3";
 
 // Paleta
 const CREAM = "#FFF4E8";
@@ -17,9 +20,19 @@ const GREEN = "#2E7D32";
 const GREEN_DARK = "#1B3A2B";
 const RED = "#C62828";
 const GOLD = "#C9A04C";
+const FRAME = "#F5EBE0";
 
 const TITLE_FONT = '"ClickerScript", cursive';
 const BUTTON_FONT = '"Lathusca", "ClickerScript", serif';
+const SERIF_FONT = '"Cormorant Garamond", Georgia, serif';
+
+// Doble trazo verde-rojo de los títulos: la sombra roja desplazada asoma abajo
+// a la derecha y un filo fino arriba a la izquierda.
+const TITLE_SHADOW = `3px 3px 0 ${RED}, 2px 2px 0 ${RED}, -1px -1px 0 ${RED}`;
+
+// Aire entre la guirnalda y el título de la portada (2 dic 2026: estaba
+// pegado). La señora resta este mismo valor de su alto máximo.
+const GATE_GAP = "clamp(20px, 6svh, 64px)";
 
 // guirnalda-superior.png mide 1366x651: su alto es el 47,7% del ancho.
 const GUIRNALDA_RATIO = 651 / 1366;
@@ -144,7 +157,7 @@ function Gate({ familia, onOpen }: { familia: [string, string]; onOpen: () => vo
       {/* Señora cocinando con el bulldog: esquina inferior derecha. Es parte
           del diseño, así que sale siempre de la carpeta del demo. Se dimensiona
           por alto y nunca sube más allá del botón (guirnalda + título + botón
-          ocupan ~47,7% del ancho + 230px desde arriba). */}
+          ocupan ~47,7% del ancho + GATE_GAP + 230px desde arriba). */}
       <img
         src={`${DEMO_PHOTOS_PATH}/portada-cocina.png`}
         alt="Señora preparando chocolate caliente junto a su bulldog"
@@ -153,7 +166,7 @@ function Gate({ familia, onOpen }: { familia: [string, string]; onOpen: () => vo
           position: "absolute",
           right: 0,
           bottom: 0,
-          height: `min(42svh, 360px, calc(100svh - min(100vw, 430px) * ${GUIRNALDA_RATIO} - 230px))`,
+          height: `min(42svh, 360px, calc(100svh - min(100vw, 430px) * ${GUIRNALDA_RATIO} - ${GATE_GAP} - 230px))`,
           width: "auto",
           maxWidth: "62%",
           objectFit: "contain",
@@ -170,7 +183,7 @@ function Gate({ familia, onOpen }: { familia: [string, string]; onOpen: () => vo
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          paddingTop: `calc(min(100vw, 430px) * ${GUIRNALDA_RATIO} + 4px)`,
+          paddingTop: `calc(min(100vw, 430px) * ${GUIRNALDA_RATIO} + ${GATE_GAP})`,
           paddingInline: 16,
         }}
       >
@@ -183,9 +196,7 @@ function Gate({ familia, onOpen }: { familia: [string, string]; onOpen: () => vo
             lineHeight: 0.95,
             color: GREEN,
             textAlign: "center",
-            // Doble trazo verde-rojo: la sombra roja desplazada asoma abajo a
-            // la derecha y un filo fino arriba a la izquierda.
-            textShadow: `3px 3px 0 ${RED}, 2px 2px 0 ${RED}, -1px -1px 0 ${RED}`,
+            textShadow: TITLE_SHADOW,
           }}
         >
           <span style={{ display: "block" }}>{familia[0]}</span>
@@ -222,30 +233,228 @@ function Gate({ familia, onOpen }: { familia: [string, string]; onOpen: () => vo
   );
 }
 
-// ─── Placeholder de las secciones ────────────────────────────────────────────
+// ─── Utilidades ──────────────────────────────────────────────────────────────
 
-function Proximamente({ familia }: { familia: [string, string] }) {
+/** true si el archivo existe (HEAD). Sin music.mp3 el reproductor no hace nada. */
+function useFileAvailable(src: string) {
+  const [ok, setOk] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetch(src, { method: "HEAD" })
+      .then((r) => {
+        const type = r.headers.get("content-type") ?? "";
+        if (alive) setOk(r.ok && !type.includes("text/html"));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [src]);
+  return ok;
+}
+
+/** Decoración opcional: si el PNG no existe no se muestra nada. */
+function Deco({ file, style }: { file: string; style?: React.CSSProperties }) {
+  const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+  // Si la imagen terminó antes de hidratar, onLoad no vuelve a dispararse.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img?.complete && img.naturalWidth > 0) setLoaded(true);
+  }, []);
   return (
-    <section
+    <img
+      ref={imgRef}
+      src={`${DEMO_PHOTOS_PATH}/${file}`}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      onLoad={() => setLoaded(true)}
+      style={{ ...style, display: loaded ? "block" : "none" }}
+    />
+  );
+}
+
+// ─── Sección 2: invitación con fecha y música ────────────────────────────────
+
+const CHOCO_CSS = `
+@keyframes choco-spin { to { transform: rotate(360deg); } }
+@keyframes choco-wave { 0%, 100% { transform: scaleY(0.45); } 50% { transform: scaleY(1); } }
+.choco-disc { animation: choco-spin 3.2s linear infinite; animation-play-state: paused; }
+.choco-wave rect { transform-box: fill-box; transform-origin: center; }
+.choco-playing .choco-disc { animation-play-state: running; }
+.choco-playing .choco-wave rect { animation: choco-wave 0.9s ease-in-out infinite; }
+.choco-player:focus-visible { outline: 2px solid ${RED}; outline-offset: 4px; border-radius: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .choco-disc, .choco-playing .choco-wave rect { animation: none; }
+}
+`;
+
+// Alturas de las barras de la onda (de afuera hacia el disco).
+const ONDA = [6, 12, 20, 9, 26, 16, 32, 14, 22, 10];
+
+function Onda({ lado }: { lado: "izq" | "der" }) {
+  const barras = lado === "izq" ? ONDA : [...ONDA].reverse();
+  return (
+    <svg className="choco-wave" width="82" height="40" viewBox="0 0 82 40" aria-hidden="true">
+      {barras.map((h, i) => (
+        <rect
+          key={i}
+          x={i * 8 + 1}
+          y={20 - h / 2}
+          width="4"
+          height={h}
+          rx="2"
+          fill={RED}
+          style={{ animationDelay: `${(i % 5) * 0.12}s` }}
+        />
+      ))}
+    </svg>
+  );
+}
+
+function Vinilo() {
+  return (
+    <svg className="choco-disc" width="78" height="78" viewBox="0 0 78 78" aria-hidden="true">
+      <circle cx="39" cy="39" r="38" fill="#141414" />
+      {[33, 28, 23].map((r) => (
+        <circle key={r} cx="39" cy="39" r={r} fill="none" stroke="#2c2c2c" strokeWidth="1" />
+      ))}
+      {/* brillo */}
+      <path d="M14 22 A30 30 0 0 1 30 10" stroke="rgba(255,255,255,0.22)" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <circle cx="39" cy="39" r="13" fill={RED} />
+      <circle cx="39" cy="39" r="9" fill="none" stroke={FRAME} strokeWidth="0.8" opacity="0.7" />
+      <circle cx="39" cy="39" r="2.5" fill={FRAME} />
+    </svg>
+  );
+}
+
+function Reproductor() {
+  const disponible = useFileAvailable(MUSIC_SRC);
+  const { playing, toggle } = useMusic(MUSIC_SRC, DESIGN_ID);
+
+  return (
+    <button
+      type="button"
+      className={`choco-player${playing ? " choco-playing" : ""}`}
+      onClick={() => {
+        if (disponible) toggle();
+      }}
+      aria-label={playing ? "Pausar música" : "Reproducir música"}
+      aria-pressed={playing}
       style={{
-        minHeight: "100svh",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        justifyContent: "center",
-        gap: 14,
-        padding: 24,
-        textAlign: "center",
-        background: CREAM,
-        color: GREEN_DARK,
-        fontFamily: "system-ui, sans-serif",
+        gap: 8,
+        margin: "26px auto 0",
+        padding: 6,
+        background: "transparent",
+        border: 0,
+        cursor: disponible ? "pointer" : "default",
       }}
     >
-      <Snowflake size={32} color={GOLD} aria-hidden="true" />
-      <p style={{ fontFamily: TITLE_FONT, fontSize: 44, color: GREEN, lineHeight: 1 }}>
-        {familia.join(" ")}
-      </p>
-      <p style={{ fontSize: 15 }}>Invitación abierta - secciones próximamente</p>
+      <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <Onda lado="izq" />
+        <Vinilo />
+        <Onda lado="der" />
+      </span>
+      <span style={{ fontFamily: SERIF_FONT, fontSize: 14, fontWeight: 600, color: GREEN, letterSpacing: "0.04em" }}>
+        {playing ? "Toca para pausar" : "Toca para reproducir"}
+      </span>
+    </button>
+  );
+}
+
+function InvitacionSection({ familia }: { familia: [string, string] }) {
+  const fechaStyle: React.CSSProperties = {
+    fontFamily: TITLE_FONT,
+    color: RED,
+    lineHeight: 1,
+    margin: 0,
+  };
+
+  return (
+    <section
+      aria-label={`Invitación de la ${familia.join(" ")}`}
+      style={{ background: GREEN_DARK, padding: 14, minHeight: "100svh", display: "flex" }}
+    >
+      <style>{CHOCO_CSS}</style>
+      <div
+        style={{
+          position: "relative",
+          flex: 1,
+          background: FRAME,
+          borderRadius: 18,
+          // Marco: filete rojo fino a 6px del borde de la tarjeta crema.
+          boxShadow: `inset 0 0 0 6px ${FRAME}, inset 0 0 0 7.5px ${RED}`,
+          padding: "96px 20px 40px",
+          textAlign: "center",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          overflow: "hidden",
+        }}
+      >
+        {/* Flores de pascua en las esquinas superiores (un solo PNG con las
+            dos). Si el archivo no existe, no se muestra nada. */}
+        <Deco
+          file="flores-pascua-superior.png"
+          style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "auto", pointerEvents: "none" }}
+        />
+
+        <p style={{ ...fechaStyle, fontSize: "clamp(38px, 11vw, 48px)", position: "relative" }}>Querida Familia</p>
+        <p
+          style={{
+            margin: "14px auto 0",
+            maxWidth: 280,
+            fontFamily: SERIF_FONT,
+            fontWeight: 700,
+            fontSize: "clamp(15px, 4.2vw, 18px)",
+            letterSpacing: "0.08em",
+            lineHeight: 1.35,
+            color: GREEN,
+            textTransform: "uppercase",
+          }}
+        >
+          Con gran alegría los invitamos a nuestra
+        </p>
+
+        <h2
+          style={{
+            margin: "18px 0 0",
+            fontFamily: TITLE_FONT,
+            fontWeight: "normal",
+            fontSize: "clamp(56px, 17vw, 76px)",
+            lineHeight: 0.95,
+            color: GREEN,
+            textShadow: TITLE_SHADOW,
+          }}
+        >
+          <span style={{ display: "block" }}>Chocolatada</span>
+          <span style={{ display: "block" }}>Familiar</span>
+        </h2>
+
+        {/* Fecha y hora en dos columnas con una línea roja al medio */}
+        <div
+          style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 22, marginTop: 28 }}
+          aria-label="Domingo 20 de diciembre, 9:00 a.m."
+          role="group"
+        >
+          <div aria-hidden="true">
+            <p style={{ ...fechaStyle, fontSize: 34 }}>Dom</p>
+            <p style={{ ...fechaStyle, fontSize: 60 }}>20</p>
+            <p style={{ ...fechaStyle, fontSize: 34 }}>Dic</p>
+          </div>
+          <div aria-hidden="true" style={{ width: 2, alignSelf: "stretch", background: RED, borderRadius: 1 }} />
+          <div aria-hidden="true">
+            <p style={{ ...fechaStyle, fontSize: 56 }}>9:00</p>
+            <p style={{ ...fechaStyle, fontSize: 36, marginTop: 4 }}>a.m</p>
+          </div>
+        </div>
+
+        <Reproductor />
+      </div>
     </section>
   );
 }
@@ -262,11 +471,16 @@ export default function InvitationChocolatada({
 }) {
   const [opened, setOpened] = useState(false);
 
+  // Al abrir, el scroll continuo empieza desde la sección 2.
+  useEffect(() => {
+    if (opened) window.scrollTo(0, 0);
+  }, [opened]);
+
   return (
     <div style={{ width: "100%", maxWidth: 430, margin: "0 auto", background: CREAM }}>
       {demo && <DemoBanner />}
       {opened ? (
-        <Proximamente familia={familia} />
+        <InvitacionSection familia={familia} />
       ) : (
         <Gate familia={familia} onOpen={() => setOpened(true)} />
       )}
