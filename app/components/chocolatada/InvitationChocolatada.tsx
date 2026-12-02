@@ -20,7 +20,8 @@ const GREEN = "#2E7D32";
 const GREEN_DARK = "#1B3A2B";
 const RED = "#C62828";
 const GOLD = "#C9A04C";
-const FRAME = "#F5EBE0";
+// Crema del marco: el mismo de fondo2.png, para que no se note dónde termina.
+const FRAME = "#FFF5EA";
 
 const TITLE_FONT = '"ClickerScript", cursive';
 const BUTTON_FONT = '"Lathusca", "ClickerScript", serif';
@@ -311,7 +312,8 @@ function Marco({
       aria-label={label}
       style={{
         background: GREEN_DARK,
-        padding: 14,
+        // Paspartú verde parejo en los cuatro lados.
+        padding: "clamp(20px, 6vw, 26px)",
         minHeight: fullHeight ? "100svh" : undefined,
         display: "flex",
         overflow: "hidden",
@@ -323,8 +325,13 @@ function Marco({
           flex: 1,
           backgroundColor: FRAME,
           backgroundImage: `url(${DEMO_PHOTOS_PATH}/fondo2.png)`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
+          // A ancho completo y repetido hacia abajo: con cover el PNG se
+          // agrandaba y los copos quedaban escondidos detrás del texto. El PNG
+          // traía un borde claro (3 filas abajo, 2 columnas a la derecha) que
+          // marcaba la costura al repetirse: se recortó a 350x568.
+          backgroundSize: "100% auto",
+          backgroundRepeat: "repeat-y",
+          backgroundPosition: "center top",
           borderRadius: 18,
           padding,
           textAlign: "center",
@@ -421,7 +428,7 @@ const ONDA = [6, 12, 20, 9, 26, 16, 32, 14, 22, 10];
 function Onda({ lado }: { lado: "izq" | "der" }) {
   const barras = lado === "izq" ? ONDA : [...ONDA].reverse();
   return (
-    <svg className="choco-wave" width="82" height="40" viewBox="0 0 82 40" aria-hidden="true">
+    <svg className="choco-wave" width="66" height="32" viewBox="0 0 82 40" aria-hidden="true">
       {barras.map((h, i) => (
         <rect
           key={i}
@@ -430,7 +437,7 @@ function Onda({ lado }: { lado: "izq" | "der" }) {
           width="4"
           height={h}
           rx="2"
-          fill={RED}
+          fill={FRAME}
           style={{ animationDelay: `${(i % 5) * 0.12}s` }}
         />
       ))}
@@ -440,7 +447,7 @@ function Onda({ lado }: { lado: "izq" | "der" }) {
 
 function Vinilo() {
   return (
-    <svg className="choco-disc" width="78" height="78" viewBox="0 0 78 78" aria-hidden="true">
+    <svg className="choco-disc" width="64" height="64" viewBox="0 0 78 78" aria-hidden="true">
       <circle cx="39" cy="39" r="38" fill="#141414" />
       {[33, 28, 23].map((r) => (
         <circle key={r} cx="39" cy="39" r={r} fill="none" stroke="#2c2c2c" strokeWidth="1" />
@@ -479,7 +486,19 @@ function Reproductor() {
         cursor: disponible ? "pointer" : "default",
       }}
     >
-      <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      {/* Banda roja redondeada detrás del vinilo y las ondas (crema, para que
+          se lean sobre el rojo). */}
+      <span
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          padding: "6px 14px",
+          background: RED,
+          borderRadius: 999,
+          boxShadow: "0 6px 14px rgba(198, 40, 40, 0.28)",
+        }}
+      >
         <Onda lado="izq" />
         <Vinilo />
         <Onda lado="der" />
@@ -602,7 +621,7 @@ function ImportanteSection() {
         <p
           style={{
             ...texto,
-            flex: "1 1 130px",
+            flex: "1 1 120px",
             fontSize: "clamp(15px, 4.1vw, 18px)",
             fontStyle: "italic",
             textAlign: "left",
@@ -611,7 +630,7 @@ function ImportanteSection() {
           Esto se trata de volvernos a escucharnos reír, darnos ese abrazo que quedó pendiente y recordar que, pase lo
           que pase, nos tenemos los unos a los otros...
         </p>
-        <div style={{ flex: "1 1 160px", maxWidth: 220 }}>
+        <div style={{ flex: "1 1 150px", maxWidth: 220 }}>
           <ArbolImg />
         </div>
       </div>
