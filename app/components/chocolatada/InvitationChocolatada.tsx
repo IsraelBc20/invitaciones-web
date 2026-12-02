@@ -131,10 +131,22 @@ function Gate({ familia, onOpen }: { familia: [string, string]; onOpen: () => vo
     <section
       aria-label="Portada"
       style={{
-        position: "relative",
+        // Fija a la pantalla (2 dic 2026): con position relative el <body>
+        // (min-height: 100vh en globals.css) estiraba el contenedor por
+        // encima de 100svh y en el celular la portada se deslizaba y dejaba
+        // ver crema vacío debajo de la señora. Además, mientras está cerrada,
+        // InvitationChocolatada bloquea el scroll de html y body.
+        position: "fixed",
+        top: 0,
+        left: 0,
+        right: 0,
+        margin: "0 auto",
         width: "100%",
+        maxWidth: 430,
         height: "100svh",
         overflow: "hidden",
+        overscrollBehavior: "none",
+        touchAction: "none",
         background: CREAM,
       }}
     >
@@ -159,7 +171,8 @@ function Gate({ familia, onOpen }: { familia: [string, string]; onOpen: () => vo
       {/* Señora cocinando con el bulldog: esquina inferior derecha. Es parte
           del diseño, así que sale siempre de la carpeta del demo. Se dimensiona
           por alto y nunca sube más allá del botón (guirnalda + título + botón
-          ocupan ~47,7% del ancho + GATE_GAP + 230px desde arriba). */}
+          ocupan ~47,7% del ancho + GATE_GAP + 230px desde arriba; se dejan
+          10px más de aire). */}
       <img
         src={`${DEMO_PHOTOS_PATH}/portada-cocina.png`}
         alt="Señora preparando chocolate caliente junto a su bulldog"
@@ -168,9 +181,9 @@ function Gate({ familia, onOpen }: { familia: [string, string]; onOpen: () => vo
           position: "absolute",
           right: 0,
           bottom: 0,
-          height: `min(42svh, 360px, calc(100svh - min(100vw, 430px) * ${GUIRNALDA_RATIO} - ${GATE_GAP} - 230px))`,
+          height: `min(54svh, 540px, calc(100svh - min(100vw, 430px) * ${GUIRNALDA_RATIO} - ${GATE_GAP} - 240px))`,
           width: "auto",
-          maxWidth: "62%",
+          maxWidth: "82%",
           objectFit: "contain",
           objectPosition: "right bottom",
           zIndex: 1,
@@ -313,7 +326,7 @@ function Marco({
       style={{
         background: GREEN_DARK,
         // Paspartú verde parejo en los cuatro lados.
-        padding: "clamp(20px, 6vw, 26px)",
+        padding: "clamp(32px, 9vw, 40px)",
         minHeight: fullHeight ? "100svh" : undefined,
         display: "flex",
         overflow: "hidden",
@@ -519,9 +532,9 @@ function InvitacionSection({ familia }: { familia: [string, string] }) {
   };
 
   return (
-    <Marco label={`Invitación de la ${familia.join(" ")}`} flores={["sup-izq", "sup-der"]} fullHeight padding="104px 20px 40px">
+    <Marco label={`Invitación de la ${familia.join(" ")}`} flores={["sup-izq", "sup-der"]} fullHeight padding="104px 16px 40px">
       <style>{CHOCO_CSS}</style>
-        <p style={{ ...fechaStyle, fontSize: "clamp(30px, 9vw, 40px)", whiteSpace: "nowrap" }}>Querida Familia</p>
+        <p style={{ ...fechaStyle, fontSize: "clamp(28px, 8.4vw, 36px)", whiteSpace: "nowrap" }}>Querida Familia</p>
         <p
           style={{
             margin: "14px auto 0",
@@ -543,7 +556,7 @@ function InvitacionSection({ familia }: { familia: [string, string] }) {
             margin: "18px 0 0",
             fontFamily: TITLE_FONT,
             fontWeight: "normal",
-            fontSize: "clamp(56px, 17vw, 76px)",
+            fontSize: "clamp(46px, 14.5vw, 66px)",
             lineHeight: 0.95,
             color: GREEN,
             textShadow: TITLE_SHADOW,
@@ -586,13 +599,13 @@ function ImportanteSection() {
     lineHeight: 1.45,
   };
   return (
-    <Marco label="Lo más importante es estar juntos" flores={["sup-der", "inf-izq"]} padding="104px 22px 100px">
+    <Marco label="Lo más importante es estar juntos" flores={["sup-der", "inf-izq"]} padding="104px 18px 100px">
       <h2
         style={{
           margin: 0,
           fontFamily: TITLE_FONT,
           fontWeight: "normal",
-          fontSize: "clamp(40px, 12vw, 54px)",
+          fontSize: "clamp(34px, 10.5vw, 48px)",
           lineHeight: 1,
           color: GREEN_DARK,
         }}
@@ -650,9 +663,22 @@ export default function InvitationChocolatada({
 }) {
   const [opened, setOpened] = useState(false);
 
-  // Al abrir, el scroll continuo empieza desde la sección 2.
+  // Con la portada cerrada no hay scroll; al abrir, el scroll continuo
+  // empieza desde la sección 2.
   useEffect(() => {
-    if (opened) window.scrollTo(0, 0);
+    const html = document.documentElement;
+    const body = document.body;
+    if (opened) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    const prev = [html.style.overflow, body.style.overflow, html.style.overscrollBehavior];
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none";
+    return () => {
+      [html.style.overflow, body.style.overflow, html.style.overscrollBehavior] = prev;
+    };
   }, [opened]);
 
   return (
