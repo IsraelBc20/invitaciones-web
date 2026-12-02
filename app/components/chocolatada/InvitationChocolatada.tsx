@@ -24,6 +24,7 @@ const FRAME = "#F5EBE0";
 
 const TITLE_FONT = '"ClickerScript", cursive';
 const BUTTON_FONT = '"Lathusca", "ClickerScript", serif';
+const THEPHIR_FONT = '"Thephir", "Cormorant Garamond", serif';
 const SERIF_FONT = '"Cormorant Garamond", Georgia, serif';
 
 // Doble trazo verde-rojo de los títulos: la sombra roja desplazada asoma abajo
@@ -253,24 +254,148 @@ function useFileAvailable(src: string) {
   return ok;
 }
 
-/** Decoración opcional: si el PNG no existe no se muestra nada. */
-function Deco({ file, style }: { file: string; style?: React.CSSProperties }) {
-  const [loaded, setLoaded] = useState(false);
-  const imgRef = useRef<HTMLImageElement>(null);
-  // Si la imagen terminó antes de hidratar, onLoad no vuelve a dispararse.
-  useEffect(() => {
-    const img = imgRef.current;
-    if (img?.complete && img.naturalWidth > 0) setLoaded(true);
-  }, []);
+// ─── Marco compartido (secciones 2 y 3) ──────────────────────────────────────
+
+type Esquina = "sup-izq" | "sup-der" | "inf-izq";
+
+// Flor de pascua en una esquina del marco crema, asomando sobre su borde
+// (hacia la franja verde). flor-izquierda.png / flor-derecha.png (~1080x915).
+function Flor({ esquina }: { esquina: Esquina }) {
+  const file = esquina === "sup-der" ? "flor-derecha.png" : "flor-izquierda.png";
+  const pos: React.CSSProperties =
+    esquina === "sup-izq"
+      ? { top: -12, left: -12 }
+      : esquina === "sup-der"
+        ? { top: -12, right: -12 }
+        : { bottom: -12, left: -12 };
   return (
     <img
-      ref={imgRef}
       src={`${DEMO_PHOTOS_PATH}/${file}`}
       alt=""
       aria-hidden="true"
       draggable={false}
-      onLoad={() => setLoaded(true)}
-      style={{ ...style, display: loaded ? "block" : "none" }}
+      style={{
+        position: "absolute",
+        ...pos,
+        width: "clamp(110px, 34%, 150px)",
+        height: "auto",
+        zIndex: 2,
+        pointerEvents: "none",
+        filter: "drop-shadow(0 3px 4px rgba(0,0,0,0.18))",
+      }}
+    />
+  );
+}
+
+/**
+ * Franja verde #1B3A2B con la tarjeta crema adentro (fondo2.png, que ya trae
+ * los copos, sobre el crema de respaldo) y un filete rojo fino. Las flores se
+ * salen del borde de la tarjeta, así que la tarjeta no recorta: recorta la
+ * sección, para que nunca haya scroll horizontal.
+ */
+function Marco({
+  label,
+  flores,
+  fullHeight = false,
+  padding,
+  children,
+}: {
+  label: string;
+  flores: Esquina[];
+  fullHeight?: boolean;
+  padding: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      aria-label={label}
+      style={{
+        background: GREEN_DARK,
+        padding: 14,
+        minHeight: fullHeight ? "100svh" : undefined,
+        display: "flex",
+        overflow: "hidden",
+      }}
+    >
+      <div
+        style={{
+          position: "relative",
+          flex: 1,
+          backgroundColor: FRAME,
+          backgroundImage: `url(${DEMO_PHOTOS_PATH}/fondo2.png)`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          borderRadius: 18,
+          padding,
+          textAlign: "center",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+        }}
+      >
+        {/* Filete rojo fino a 6px del borde de la tarjeta */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 6,
+            border: `1.5px solid ${RED}`,
+            borderRadius: 13,
+            pointerEvents: "none",
+          }}
+        />
+        {flores.map((e) => (
+          <Flor key={e} esquina={e} />
+        ))}
+        <div style={{ position: "relative", zIndex: 1 }}>{children}</div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Imagen del árbol de la sección 3. Mientras arbol-navidad.png no exista se ve
+ * un recuadro con el nombre esperado. Revisa naturalWidth al montar porque un
+ * error previo a la hidratación no dispara onError.
+ */
+function ArbolImg() {
+  const [falla, setFalla] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img?.complete && img.naturalWidth === 0) setFalla(true);
+  }, []);
+
+  if (falla) {
+    return (
+      <div
+        style={{
+          width: "100%",
+          aspectRatio: "3 / 4",
+          border: `2px dashed ${GREEN}`,
+          borderRadius: 14,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 8,
+          fontFamily: SERIF_FONT,
+          fontSize: 13,
+          color: GREEN,
+          background: "rgba(255,255,255,0.5)",
+        }}
+      >
+        arbol-navidad.png
+      </div>
+    );
+  }
+  return (
+    <img
+      ref={imgRef}
+      src={`${DEMO_PHOTOS_PATH}/arbol-navidad.png`}
+      alt="Señora decorando el árbol de Navidad junto a su bulldog y los regalos"
+      draggable={false}
+      onError={() => setFalla(true)}
+      style={{ display: "block", width: "100%", height: "auto" }}
     />
   );
 }
@@ -368,42 +493,16 @@ function Reproductor() {
 
 function InvitacionSection({ familia }: { familia: [string, string] }) {
   const fechaStyle: React.CSSProperties = {
-    fontFamily: TITLE_FONT,
+    fontFamily: THEPHIR_FONT,
     color: RED,
     lineHeight: 1,
     margin: 0,
   };
 
   return (
-    <section
-      aria-label={`Invitación de la ${familia.join(" ")}`}
-      style={{ background: GREEN_DARK, padding: 14, minHeight: "100svh", display: "flex" }}
-    >
+    <Marco label={`Invitación de la ${familia.join(" ")}`} flores={["sup-izq", "sup-der"]} fullHeight padding="104px 20px 40px">
       <style>{CHOCO_CSS}</style>
-      <div
-        style={{
-          position: "relative",
-          flex: 1,
-          background: FRAME,
-          borderRadius: 18,
-          // Marco: filete rojo fino a 6px del borde de la tarjeta crema.
-          boxShadow: `inset 0 0 0 6px ${FRAME}, inset 0 0 0 7.5px ${RED}`,
-          padding: "96px 20px 40px",
-          textAlign: "center",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          overflow: "hidden",
-        }}
-      >
-        {/* Flores de pascua en las esquinas superiores (un solo PNG con las
-            dos). Si el archivo no existe, no se muestra nada. */}
-        <Deco
-          file="flores-pascua-superior.png"
-          style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "auto", pointerEvents: "none" }}
-        />
-
-        <p style={{ ...fechaStyle, fontSize: "clamp(38px, 11vw, 48px)", position: "relative" }}>Querida Familia</p>
+        <p style={{ ...fechaStyle, fontSize: "clamp(30px, 9vw, 40px)", whiteSpace: "nowrap" }}>Querida Familia</p>
         <p
           style={{
             margin: "14px auto 0",
@@ -454,8 +553,69 @@ function InvitacionSection({ familia }: { familia: [string, string] }) {
         </div>
 
         <Reproductor />
+    </Marco>
+  );
+}
+
+// ─── Sección 3: lo más importante ────────────────────────────────────────────
+
+function ImportanteSection() {
+  const texto: React.CSSProperties = {
+    margin: 0,
+    fontFamily: SERIF_FONT,
+    color: GREEN,
+    lineHeight: 1.45,
+  };
+  return (
+    <Marco label="Lo más importante es estar juntos" flores={["sup-der", "inf-izq"]} padding="104px 22px 100px">
+      <h2
+        style={{
+          margin: 0,
+          fontFamily: TITLE_FONT,
+          fontWeight: "normal",
+          fontSize: "clamp(40px, 12vw, 54px)",
+          lineHeight: 1,
+          color: GREEN_DARK,
+        }}
+      >
+        <span style={{ display: "block" }}>Lo más importante</span>
+        <span style={{ display: "block" }}>es estar juntos</span>
+      </h2>
+
+      <p style={{ ...texto, marginTop: 20, fontSize: "clamp(16px, 4.4vw, 19px)", fontWeight: 500 }}>
+        Los meses pasan volando y la rutina muchas veces nos mantiene ocupados, pero hay algo que nunca debe
+        cambiar: nuestras ganas de seguir siendo familia.
+      </p>
+
+      {/* Texto 2 a la izquierda del árbol; si no caben lado a lado (pantallas
+          angostas), el árbol baja debajo del texto. */}
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 12,
+          marginTop: 24,
+        }}
+      >
+        <p
+          style={{
+            ...texto,
+            flex: "1 1 130px",
+            fontSize: "clamp(15px, 4.1vw, 18px)",
+            fontStyle: "italic",
+            textAlign: "left",
+          }}
+        >
+          Esto se trata de volvernos a escucharnos reír, darnos ese abrazo que quedó pendiente y recordar que, pase lo
+          que pase, nos tenemos los unos a los otros...
+        </p>
+        <div style={{ flex: "1 1 160px", maxWidth: 220 }}>
+          <ArbolImg />
+        </div>
       </div>
-    </section>
+    </Marco>
   );
 }
 
@@ -480,7 +640,10 @@ export default function InvitationChocolatada({
     <div style={{ width: "100%", maxWidth: 430, margin: "0 auto", background: CREAM }}>
       {demo && <DemoBanner />}
       {opened ? (
-        <InvitacionSection familia={familia} />
+        <>
+          <InvitacionSection familia={familia} />
+          <ImportanteSection />
+        </>
       ) : (
         <Gate familia={familia} onOpen={() => setOpened(true)} />
       )}
