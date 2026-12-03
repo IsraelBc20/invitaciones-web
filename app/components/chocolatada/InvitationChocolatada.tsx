@@ -34,6 +34,7 @@ const SECTION_GAP = "clamp(32px, 10vw, 48px)";
 const TITLE_FONT = '"ClickerScript", cursive';
 const BUTTON_FONT = '"Lathusca", "ClickerScript", serif';
 const SERIF_FONT = '"Cormorant Garamond", Georgia, serif';
+const THEPHIR_FONT = '"Thephir", "Cormorant Garamond", serif';
 
 // Portada (3 dic 2026): intro.png es la portada completa sin el botón
 // (guirnalda, copos, "Fam. Barrientos", la señora con el perrito). Mide
@@ -1049,6 +1050,355 @@ function Seccion4({ photosPath }: { photosPath: string }) {
   );
 }
 
+// ─── Sección "La fecha se acerca" (3 dic 2026) ───────────────────────────────
+// seccion-4.png (385x533: marco a rayas, "¡La fecha se acerca!" y el texto
+// largo) con dos cosas encima, en cqw de la imagen:
+//   - la cuenta regresiva en el hueco bajo el título (filas 76-168 del PNG);
+//   - el botón "Confirmar asistencia": boton-perrito.png DETRÁS y
+//     boton-pildora.png (píldora verde con las patitas) ADELANTE. El perrito
+//     sube con el scroll y asoma la cabeza por encima de la píldora.
+// seccion-4.png es de la familia (su texto es personal): sale de photosPath y
+// la demo, sin la suya, muestra un fondo crema genérico (FondoFechaGenerico).
+// La píldora y el perrito son del diseño: salen siempre de la carpeta del demo.
+// Medidas en px de seccion-4.png; si se cambia algún PNG, volver a medir.
+
+const FECHA_W = 385;
+const FECHA_H = 533;
+/** px de seccion-4.png → cqw de la caja de la sección. */
+const uf = (px: number) => `${((px / FECHA_W) * 100).toFixed(4)}cqw`;
+
+// Fecha del evento (la misma que muestra seccion-1.png: domingo 20 de
+// diciembre, 9:00 a.m. hora de Perú). Demo y Fam. Barrientos la comparten.
+const FECHA_EVENTO_ISO = "2026-12-20T09:00:00-05:00";
+
+// Confirmación por WhatsApp. Por ahora, en pruebas, el mismo número en la demo
+// y en el cliente. Sin emojis (regla del proyecto).
+const WA_CONFIRMAR = "51993092110";
+const mensajeConfirmar = (familia: [string, string]) =>
+  `¡Hola! Con mucha alegría confirmo mi asistencia a la Chocolatada Familiar de la ${familia.join(" ")} el domingo 20 de diciembre. ¡Allí estaremos para compartir un chocolate calientito, abrazos y mucho cariño en esta Navidad!`;
+
+// Píldora: 1366x384; su cuerpo verde empieza al 17% de su alto (arriba van
+// las patitas). Al 70% del ancho, terminando en la fila 500.
+const PILDORA_W = FECHA_W * 0.7;
+const PILDORA_H = PILDORA_W * (384 / 1366);
+const PILDORA_ABAJO = 500;
+const PILDORA_ARRIBA = PILDORA_ABAJO - PILDORA_H;
+const PILDORA_CUERPO = PILDORA_ARRIBA + PILDORA_H * 0.17;
+// Perrito: 737x768, centrado entre las patitas (48,5% del ancho de la píldora).
+const PERRO_W = 104;
+const PERRO_H = PERRO_W * (768 / 737);
+const PERRO_CENTRO_X = (FECHA_W - PILDORA_W) / 2 + PILDORA_W * 0.485;
+// Empieza con su borde de arriba justo en el cuerpo de la píldora (no se ve
+// nada) y termina mostrando el 64% de arriba: orejas, gorro, ojos y nariz.
+// Así su borde de arriba (fila ~368) no toca el texto (termina en la 357).
+const PERRO_TOP_INICIO = PILDORA_CUERPO;
+const PERRO_TOP_FINAL = PILDORA_CUERPO - PERRO_H * 0.64;
+const PERRO_RECORRIDO = PERRO_TOP_INICIO - PERRO_TOP_FINAL;
+// Ventana que recorta al perrito por abajo (justo arriba del borde inferior
+// de la píldora): lo que baja de ahí nunca se ve.
+const PERRO_VENTANA = { top: 300, bottom: PILDORA_ABAJO - 3 };
+
+const transformPerro = (p: number) =>
+  `translateX(-50%) translateY(calc(${uf(PERRO_RECORRIDO)} * ${(1 - p).toFixed(4)}))`;
+
+/**
+ * Progreso del perrito (0 = escondido, 1 = asomado), atado al scroll y SOLO
+ * DE AVANCE, con el mismo criterio que la tira del sobre: se guarda el máximo
+ * alcanzado y nunca vuelve a esconderse. Arranca cuando la píldora asoma por
+ * abajo de la pantalla y termina cuando su borde de arriba llega al 55% de la
+ * pantalla, o antes si la página no da para tanto (para que al final del
+ * scroll quede siempre asomado del todo). Un requestAnimationFrame por cuadro
+ * y el transform escrito directo en el DOM. Con "reducir movimiento", asomado
+ * desde el inicio.
+ */
+function useAsomarPerrito(pildora: React.RefObject<HTMLElement | null>, aplicar: (p: number) => void) {
+  useEffect(() => {
+    const el = pildora.current;
+    if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      aplicar(1);
+      return;
+    }
+    let frame = 0;
+    let maximo = -1;
+    const soltar = () => {
+      window.removeEventListener("scroll", pedir);
+      window.removeEventListener("resize", pedir);
+    };
+    const medir = () => {
+      frame = 0;
+      const vh = window.innerHeight;
+      const top = el.getBoundingClientRect().top;
+      // Dónde va a quedar la píldora cuando se llegue al final de la página.
+      const scrollMax = document.documentElement.scrollHeight - vh;
+      const topAlFinal = top - (scrollMax - window.scrollY);
+      const fin = Math.min(vh - 80, Math.max(vh * 0.55, topAlFinal));
+      let p = Math.min(1, Math.max(0, (vh - top) / (vh - fin)));
+      if (p > 0.995) p = 1;
+      else if (p < 0.005) p = 0;
+      if (p - maximo > 0.0005) {
+        maximo = p;
+        aplicar(p);
+        if (p === 1) soltar();
+      }
+    };
+    function pedir() {
+      if (!frame) frame = requestAnimationFrame(medir);
+    }
+    window.addEventListener("scroll", pedir, { passive: true });
+    window.addEventListener("resize", pedir);
+    medir();
+    return () => {
+      soltar();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [pildora, aplicar]);
+}
+
+/**
+ * Días, horas, minutos y segundos hasta \`objetivo\` (en 0 si ya pasó). Arranca
+ * en null y se calcula recién en el navegador: con Date.now() en el primer
+ * render el HTML del servidor no coincidiría (ver Gotchas de CLAUDE.md).
+ */
+function useCuentaRegresiva(objetivoIso: string) {
+  const [ahora, setAhora] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setAhora(Date.now());
+    const primero = window.setTimeout(tick, 0);
+    const id = window.setInterval(tick, 1000);
+    return () => {
+      window.clearTimeout(primero);
+      window.clearInterval(id);
+    };
+  }, []);
+  if (ahora === null) return null;
+  const resta = Math.max(0, Date.parse(objetivoIso) - ahora);
+  const seg = Math.floor(resta / 1000);
+  return {
+    dias: Math.floor(seg / 86400),
+    horas: Math.floor((seg % 86400) / 3600),
+    minutos: Math.floor((seg % 3600) / 60),
+    segundos: seg % 60,
+  };
+}
+
+function Contador() {
+  const t = useCuentaRegresiva(FECHA_EVENTO_ISO);
+  const dos = (n: number | undefined) => (n === undefined ? "--" : String(n).padStart(2, "0"));
+  const partes: [string, string][] = [
+    [dos(t?.dias), "Días"],
+    [dos(t?.horas), "Horas"],
+    [dos(t?.minutos), "Minutos"],
+    [dos(t?.segundos), "Segundos"],
+  ];
+  const numero: React.CSSProperties = {
+    fontFamily: THEPHIR_FONT,
+    fontSize: "11cqw",
+    lineHeight: 1,
+    color: SECTION_GREEN,
+    fontVariantNumeric: "tabular-nums",
+  };
+  return (
+    <div
+      role="timer"
+      aria-label={
+        t
+          ? `Faltan ${t.dias} días, ${t.horas} horas, ${t.minutos} minutos y ${t.segundos} segundos`
+          : "Cuenta regresiva"
+      }
+      style={{
+        position: "absolute",
+        left: "8%",
+        right: "8%",
+        top: uf(88),
+        height: uf(72),
+        display: "flex",
+        alignItems: "flex-start",
+        justifyContent: "center",
+        gap: "1.6cqw",
+      }}
+    >
+      {partes.map(([n, etiqueta], k) => (
+        <div key={etiqueta} aria-hidden="true" style={{ display: "contents" }}>
+          {k > 0 && <span style={{ ...numero, fontSize: "9cqw" }}>:</span>}
+          <span style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: "13cqw" }}>
+            <span style={numero}>{n}</span>
+            <span
+              style={{
+                marginTop: "1.6cqw",
+                fontFamily: THEPHIR_FONT,
+                fontSize: "3.4cqw",
+                letterSpacing: "0.04em",
+                color: SECTION_GREEN,
+                opacity: 0.85,
+              }}
+            >
+              {etiqueta}
+            </span>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Fondo de la demo mientras no exista su propio seccion-4.png. */
+function FondoFechaGenerico() {
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        position: "absolute",
+        inset: 0,
+        // Marco a rayas rojo / crema / verde, como el del PNG.
+        background:
+          "repeating-linear-gradient(45deg, #C8102E 0 4cqw, #FFF5EA 4cqw 6cqw, #1F8A3B 6cqw 10cqw, #FFF5EA 10cqw 12cqw)",
+      }}
+    >
+      <div style={{ position: "absolute", inset: "4.5cqw", background: FRAME }} />
+      <p
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          top: uf(34),
+          margin: 0,
+          textAlign: "center",
+          fontFamily: TITLE_FONT,
+          fontSize: "10.4cqw",
+          color: SECTION_GREEN,
+        }}
+      >
+        ¡La fecha se acerca!
+      </p>
+    </div>
+  );
+}
+
+function SeccionFecha({ photosPath, familia }: { photosPath: string; familia: [string, string] }) {
+  const fondo = `${photosPath}/seccion-4.png`;
+  const disponible = useImagenesDisponibles([fondo]);
+  const fondoOk = disponible(fondo);
+  const pildoraRef = useRef<HTMLAnchorElement>(null);
+  const perroRef = useRef<HTMLImageElement>(null);
+  const aplicar = useCallback((p: number) => {
+    if (perroRef.current) perroRef.current.style.transform = transformPerro(p);
+  }, []);
+  useAsomarPerrito(pildoraRef, aplicar);
+  const waLink = `https://wa.me/${WA_CONFIRMAR}?text=${encodeURIComponent(mensajeConfirmar(familia))}`;
+
+  return (
+    <section aria-label="La fecha se acerca" style={{ background: SECTION_GREEN, padding: `${SECTION_GAP} 0` }}>
+      <div
+        style={{
+          position: "relative",
+          width: "100%",
+          aspectRatio: `${FECHA_W} / ${FECHA_H}`,
+          containerType: "inline-size",
+        }}
+      >
+        {fondoOk ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={fondo}
+            alt="¡La fecha se acerca! La vida nos recuerda que el tiempo juntos es nuestro mayor tesoro."
+            draggable={false}
+            loading="lazy"
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
+          />
+        ) : fondoOk === false ? (
+          <FondoFechaGenerico />
+        ) : null}
+
+        <Contador />
+
+        {/* Perrito: detrás de la píldora, dentro de una ventana que lo recorta
+            por abajo. Decorativo: no recibe toques. */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            top: uf(PERRO_VENTANA.top),
+            height: uf(PERRO_VENTANA.bottom - PERRO_VENTANA.top),
+            overflow: "hidden",
+            zIndex: 1,
+            pointerEvents: "none",
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            ref={perroRef}
+            src={`${DEMO_PHOTOS_PATH}/boton-perrito.png`}
+            alt=""
+            draggable={false}
+            loading="lazy"
+            style={{
+              position: "absolute",
+              left: uf(PERRO_CENTRO_X),
+              top: uf(PERRO_TOP_FINAL - PERRO_VENTANA.top),
+              width: uf(PERRO_W),
+              height: "auto",
+              display: "block",
+              transform: transformPerro(0),
+              willChange: "transform",
+            }}
+          />
+        </div>
+
+        {/* Píldora adelante, con el texto encima: todo es el enlace. */}
+        <a
+          ref={pildoraRef}
+          href={waLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Confirmar asistencia por WhatsApp"
+          style={{
+            position: "absolute",
+            zIndex: 2,
+            left: uf((FECHA_W - PILDORA_W) / 2),
+            top: uf(PILDORA_ARRIBA),
+            width: uf(PILDORA_W),
+            height: uf(PILDORA_H),
+            display: "block",
+            textDecoration: "none",
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`${DEMO_PHOTOS_PATH}/boton-pildora.png`}
+            alt=""
+            draggable={false}
+            loading="lazy"
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
+          />
+          <span
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              top: "17%",
+              bottom: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontFamily: BUTTON_FONT,
+              fontSize: "4.6cqw",
+              letterSpacing: "0.06em",
+              color: FRAME,
+              whiteSpace: "nowrap",
+            }}
+          >
+            CONFIRMAR ASISTENCIA
+          </span>
+        </a>
+      </div>
+    </section>
+  );
+}
+
 // ─── Componente principal ────────────────────────────────────────────────────
 
 export default function InvitationChocolatada({
@@ -1106,6 +1456,7 @@ export default function InvitationChocolatada({
           <Seccion2 />
           <Seccion3 demo={demo} />
           <Seccion4 photosPath={photosPath} />
+          <SeccionFecha photosPath={photosPath} familia={familia} />
         </>
       ) : (
         <Gate familia={familia} onOpen={() => setOpened(true)} />
