@@ -567,8 +567,12 @@ const transformTira = (p: number) =>
  * `seccion` es la <section> alta (pantalla + TRAMO_SCROLL) cuyo `bloque`
  * interior es sticky. p = 0 cuando la sección llega arriba de la pantalla (el
  * bloque se fija) y p = 1 cuando se termina de recorrer el tramo (el bloque se
- * suelta). Antes de llegar, p = 0; después, p = 1. Si el usuario vuelve a
- * subir, las postales bajan.
+ * suelta). Antes de llegar, p = 0; después, p = 1.
+ *
+ * SOLO AVANZA (3 dic 2026): se guarda el máximo alcanzado y la tira se ubica
+ * según ese máximo. Si el usuario vuelve a subir, las postales se quedan
+ * afuera en vez de meterse otra vez al sobre. Cuando llega a 1 ya no hay nada
+ * que mover y se dejan de escuchar los eventos.
  *
  * Para no re-renderizar React en cada cuadro, el valor no va a un estado:
  * `aplicar(p)` lo escribe directo en el DOM. Los eventos de scroll se juntan
@@ -590,7 +594,12 @@ function useProgresoTira(
       return;
     }
     let frame = 0;
-    let ultimo = -1;
+    // Máximo alcanzado: la tira nunca vuelve por debajo de esto.
+    let maximo = -1;
+    const soltar = () => {
+      window.removeEventListener("scroll", pedir);
+      window.removeEventListener("resize", pedir);
+    };
     const medir = () => {
       frame = 0;
       const tramo = sec.offsetHeight - blq.offsetHeight;
@@ -599,20 +608,22 @@ function useProgresoTira(
       // Los altos en svh tienen decimales: sin esto p se quedaba en 0,999.
       if (p > 0.995) p = 1;
       else if (p < 0.005) p = 0;
-      if (Math.abs(p - ultimo) > 0.0005) {
-        ultimo = p;
+      if (p - maximo > 0.0005) {
+        maximo = p;
         aplicar(p);
+        if (p === 1) soltar();
       }
     };
-    const pedir = () => {
+    function pedir() {
       if (!frame) frame = requestAnimationFrame(medir);
-    };
-    medir();
+    }
     window.addEventListener("scroll", pedir, { passive: true });
     window.addEventListener("resize", pedir);
+    // Después de registrar: si ya arranca en 1 (recarga a mitad de página),
+    // soltar() los saca enseguida.
+    medir();
     return () => {
-      window.removeEventListener("scroll", pedir);
-      window.removeEventListener("resize", pedir);
+      soltar();
       if (frame) cancelAnimationFrame(frame);
     };
   }, [seccion, bloque, aplicar]);
