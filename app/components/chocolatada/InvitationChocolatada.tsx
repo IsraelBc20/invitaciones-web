@@ -1,10 +1,11 @@
 "use client";
 
 // Diseño "Chocolatada" (2 dic 2026): invitación navideña para reuniones
-// familiares. Por ahora solo existe la portada (Gate); al abrirla se muestra
-// un placeholder hasta que se armen las demás secciones.
+// familiares. Portada (Gate) armada con HTML; al abrirla, las secciones 1 y 2
+// son imágenes completas diseñadas por el usuario (seccion-1.png con el
+// reproductor encima, y seccion-2.png sola).
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMusic } from "@/app/components/shared/useMusic";
 import { Snowflake } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
@@ -20,26 +21,19 @@ const GREEN = "#2E7D32";
 const GREEN_DARK = "#1B3A2B";
 const RED = "#C62828";
 const GOLD = "#C9A04C";
-// Crema del marco: el mismo de fondo2.png, para que no se note dónde termina.
+// Crema de las ondas, el centro del disco y el texto del reproductor.
 const FRAME = "#FFF5EA";
-// Franja verde alrededor del marco crema (secciones 2 y 3; 3 dic 2026).
-const FRAME_GREEN = "#163E33";
-// Paspartú verde, parejo en los cuatro lados (3 dic 2026: antes 32-40px).
-const FRAME_PAD = "clamp(46px, 13vw, 58px)";
-// Título "Chocolatada Familiar" de la sección 2: relleno verde y contorno
-// desplazado rojo-marrón, colores exactos del diseño original.
-const CHOCO_GREEN = "#2C891A";
-const CHOCO_EDGE = "#9A350F";
+// Verde detrás de las imágenes de sección: asoma por los bordes transparentes
+// de seccion-1.png y seccion-2.png.
+const SECTION_GREEN = "#163E33";
 
 const TITLE_FONT = '"ClickerScript", cursive';
 const BUTTON_FONT = '"Lathusca", "ClickerScript", serif';
-const THEPHIR_FONT = '"Thephir", "Cormorant Garamond", serif';
 const SERIF_FONT = '"Cormorant Garamond", Georgia, serif';
 
-// Doble trazo verde-rojo de los títulos: la sombra roja desplazada asoma abajo
-// a la derecha y un filo fino arriba a la izquierda.
+// Doble trazo verde-rojo del título de la portada: la sombra roja desplazada
+// asoma abajo a la derecha y un filo fino arriba a la izquierda.
 const TITLE_SHADOW = `3px 3px 0 ${RED}, 2px 2px 0 ${RED}, -1px -1px 0 ${RED}`;
-const CHOCO_TITLE_SHADOW = `3px 3px 0 ${CHOCO_EDGE}, 2px 2px 0 ${CHOCO_EDGE}, -1px -1px 0 ${CHOCO_EDGE}`;
 
 // Aire entre la guirnalda y el título de la portada (2 dic 2026: estaba
 // pegado). La señora resta este mismo valor de su alto máximo.
@@ -277,183 +271,7 @@ function useFileAvailable(src: string) {
   return ok;
 }
 
-// ─── Marco compartido (secciones 2 y 3) ──────────────────────────────────────
-
-type Esquina = "sup-izq" | "sup-der" | "inf-izq";
-
-// Flor de pascua en una esquina del marco crema, asomando sobre su borde
-// (hacia la franja verde). flor-izquierda.png / flor-derecha.png (~1080x915).
-// Decoraciones grandes de las esquinas (3 dic 2026: antes 110-150px).
-const FLOR_SIZE = "clamp(150px, 50%, 200px)";
-
-/** Esquina sola (flor por defecto) o una imagen propia, como luna.png. */
-type Deco = Esquina | { esquina: Esquina; file: string };
-
-function Flor({ deco, size = FLOR_SIZE }: { deco: Deco; size?: string }) {
-  const esquina = typeof deco === "string" ? deco : deco.esquina;
-  const file =
-    typeof deco !== "string" ? deco.file : esquina === "sup-der" ? "flor-derecha.png" : "flor-izquierda.png";
-  const o = -16; // cuánto asoman sobre la franja verde
-  const pos: React.CSSProperties =
-    esquina === "sup-izq"
-      ? { top: o, left: o }
-      : esquina === "sup-der"
-        ? { top: o, right: o }
-        : { bottom: o, left: o };
-  return (
-    <img
-      src={`${DEMO_PHOTOS_PATH}/${file}`}
-      alt=""
-      aria-hidden="true"
-      draggable={false}
-      style={{
-        position: "absolute",
-        ...pos,
-        width: size,
-        height: "auto",
-        zIndex: 2,
-        pointerEvents: "none",
-        filter: "drop-shadow(0 3px 4px rgba(0,0,0,0.18))",
-      }}
-    />
-  );
-}
-
-/**
- * Franja verde FRAME_GREEN con la tarjeta crema adentro (fondo2.png, que ya
- * trae los copos, sobre el crema de respaldo) y un filete rojo fino. Las flores
- * se salen del borde de la tarjeta, así que la tarjeta no recorta: recorta la
- * sección, para que nunca haya scroll horizontal.
- *
- * `pie` va montado sobre el borde inferior de la tarjeta: sube `pieSolape`
- * para quedar mitad sobre el crema y mitad sobre el verde (el vinilo de la
- * sección 2).
- */
-function Marco({
-  label,
-  flores,
-  florSize,
-  fullHeight = false,
-  padding,
-  pie,
-  pieSolape = 0,
-  children,
-}: {
-  label: string;
-  flores: Deco[];
-  florSize?: string;
-  fullHeight?: boolean;
-  padding: string;
-  pie?: React.ReactNode;
-  pieSolape?: number;
-  children: React.ReactNode;
-}) {
-  return (
-    <section
-      aria-label={label}
-      style={{
-        background: FRAME_GREEN,
-        padding: FRAME_PAD,
-        minHeight: fullHeight ? "100svh" : undefined,
-        display: "flex",
-        flexDirection: "column",
-        overflow: "hidden",
-      }}
-    >
-      <div
-        style={{
-          position: "relative",
-          flex: 1,
-          backgroundColor: FRAME,
-          backgroundImage: `url(${DEMO_PHOTOS_PATH}/fondo2.png)`,
-          // A ancho completo y repetido hacia abajo: con cover el PNG se
-          // agrandaba y los copos quedaban escondidos detrás del texto. El PNG
-          // traía un borde claro (3 filas abajo, 2 columnas a la derecha) que
-          // marcaba la costura al repetirse: se recortó a 350x568.
-          backgroundSize: "100% auto",
-          backgroundRepeat: "repeat-y",
-          backgroundPosition: "center top",
-          borderRadius: 18,
-          padding,
-          textAlign: "center",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-        }}
-      >
-        {/* Filete rojo fino a 6px del borde de la tarjeta */}
-        <div
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            inset: 6,
-            border: `1.5px solid ${RED}`,
-            borderRadius: 13,
-            pointerEvents: "none",
-          }}
-        />
-        {flores.map((d) => (
-          <Flor key={typeof d === "string" ? d : d.esquina} deco={d} size={florSize} />
-        ))}
-        <div style={{ position: "relative", zIndex: 1 }}>{children}</div>
-      </div>
-      {pie && (
-        <div style={{ position: "relative", zIndex: 3, marginTop: -pieSolape, display: "flex", justifyContent: "center" }}>
-          {pie}
-        </div>
-      )}
-    </section>
-  );
-}
-
-/**
- * Imagen del árbol de la sección 3. Mientras arbol-navidad.png no exista se ve
- * un recuadro con el nombre esperado. Revisa naturalWidth al montar porque un
- * error previo a la hidratación no dispara onError.
- */
-function ArbolImg() {
-  const [falla, setFalla] = useState(false);
-  const imgRef = useRef<HTMLImageElement>(null);
-  useEffect(() => {
-    const img = imgRef.current;
-    if (img?.complete && img.naturalWidth === 0) setFalla(true);
-  }, []);
-
-  if (falla) {
-    return (
-      <div
-        style={{
-          width: "100%",
-          aspectRatio: "3 / 4",
-          border: `2px dashed ${GREEN}`,
-          borderRadius: 14,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 8,
-          fontFamily: SERIF_FONT,
-          fontSize: 13,
-          color: GREEN,
-          background: "rgba(255,255,255,0.5)",
-        }}
-      >
-        arbol-navidad.png
-      </div>
-    );
-  }
-  return (
-    <img
-      ref={imgRef}
-      src={`${DEMO_PHOTOS_PATH}/arbol-navidad.png`}
-      alt="Señora decorando el árbol de Navidad junto a su bulldog y los regalos"
-      draggable={false}
-      onError={() => setFalla(true)}
-      style={{ display: "block", width: "100%", height: "auto" }}
-    />
-  );
-}
-
-// ─── Sección 2: invitación con fecha y música ────────────────────────────────
+// ─── Reproductor (encima de la sección 1) ────────────────────────────────────
 
 const CHOCO_CSS = `
 @keyframes choco-spin { to { transform: rotate(360deg); } }
@@ -515,7 +333,7 @@ const DISCO = 92;
 const DISCO_SOBRA = (DISCO - BANDA_ALTO) / 2; // lo que asoma arriba y abajo
 const BOTON_PAD = 6;
 // Del borde superior del botón al centro de la banda roja. Es lo que sube el
-// reproductor para quedar a caballo del borde inferior del marco.
+// reproductor para quedar a caballo del borde inferior de seccion-1.png.
 const REPRODUCTOR_SOLAPE = BOTON_PAD + DISCO_SOBRA + BANDA_ALTO / 2;
 
 function Reproductor() {
@@ -575,7 +393,7 @@ function Reproductor() {
         </span>
         <Onda lado="der" />
       </span>
-      {/* Debajo del vinilo, ya sobre la franja verde */}
+      {/* Debajo del vinilo, ya sobre el verde */}
       <span style={{ fontFamily: SERIF_FONT, fontSize: 14, fontWeight: 600, color: FRAME, letterSpacing: "0.04em" }}>
         {playing ? "Toca para pausar" : "Toca para reproducir"}
       </span>
@@ -583,152 +401,63 @@ function Reproductor() {
   );
 }
 
-function InvitacionSection({ familia }: { familia: [string, string] }) {
-  const fechaStyle: React.CSSProperties = {
-    fontFamily: THEPHIR_FONT,
-    color: RED,
-    lineHeight: 1,
-    margin: 0,
-  };
+// ─── Secciones 1 y 2: imágenes completas (3 dic 2026) ────────────────────────
+// El contenido de estas secciones viene diseñado dentro de los PNG: aquí solo
+// se muestran a ancho completo, sin recortar. Los PNG son transparentes
+// alrededor del panel crema, así que detrás se ve el verde de la sección.
 
+/** Imagen de sección a ancho completo, alto natural (nunca recorta). */
+function ImagenSeccion({ file, alt, eager = false }: { file: string; alt: string; eager?: boolean }) {
   return (
-    <Marco
-      label={`Invitación de la ${familia.join(" ")}`}
-      flores={["sup-izq", "sup-der"]}
-      fullHeight
-      // Arriba: aire para que las flores no tapen "Querida Familia". Abajo:
-      // espacio para la mitad del vinilo que monta sobre el borde.
-      padding={`128px 16px ${REPRODUCTOR_SOLAPE + 22}px`}
-      pie={<Reproductor />}
-      pieSolape={REPRODUCTOR_SOLAPE}
-    >
-      <style>{CHOCO_CSS}</style>
-        <p style={{ ...fechaStyle, fontSize: "clamp(28px, 8.4vw, 36px)", whiteSpace: "nowrap" }}>Querida Familia</p>
-        <p
-          style={{
-            margin: "14px auto 0",
-            maxWidth: 280,
-            fontFamily: SERIF_FONT,
-            fontWeight: 700,
-            fontSize: "clamp(15px, 4.2vw, 18px)",
-            letterSpacing: "0.08em",
-            lineHeight: 1.35,
-            color: GREEN,
-            textTransform: "uppercase",
-          }}
-        >
-          Con gran alegría los invitamos a nuestra
-        </p>
-
-        <h2
-          style={{
-            margin: "18px 0 0",
-            fontFamily: TITLE_FONT,
-            fontWeight: "normal",
-            fontSize: "clamp(46px, 14.5vw, 66px)",
-            lineHeight: 0.95,
-            color: CHOCO_GREEN,
-            textShadow: CHOCO_TITLE_SHADOW,
-          }}
-        >
-          <span style={{ display: "block" }}>Chocolatada</span>
-          <span style={{ display: "block" }}>Familiar</span>
-        </h2>
-
-        {/* Fecha y hora en dos columnas con una línea roja al medio */}
-        <div
-          style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 22, marginTop: 28 }}
-          aria-label="Domingo 20 de diciembre, 9:00 a.m."
-          role="group"
-        >
-          <div aria-hidden="true">
-            <p style={{ ...fechaStyle, fontSize: 34 }}>Dom</p>
-            <p style={{ ...fechaStyle, fontSize: 60 }}>20</p>
-            <p style={{ ...fechaStyle, fontSize: 34 }}>Dic</p>
-          </div>
-          <div aria-hidden="true" style={{ width: 2, alignSelf: "stretch", background: RED, borderRadius: 1 }} />
-          <div aria-hidden="true">
-            <p style={{ ...fechaStyle, fontSize: 56 }}>9:00</p>
-            <p style={{ ...fechaStyle, fontSize: 36, marginTop: 4 }}>a.m</p>
-          </div>
-        </div>
-    </Marco>
+    <img
+      src={`${DEMO_PHOTOS_PATH}/${file}`}
+      alt={alt}
+      draggable={false}
+      loading={eager ? "eager" : "lazy"}
+      style={{ display: "block", width: "100%", height: "auto" }}
+    />
   );
 }
 
-// ─── Sección 3: lo más importante ────────────────────────────────────────────
-
-function ImportanteSection() {
-  const texto: React.CSSProperties = {
-    margin: 0,
-    fontFamily: SERIF_FONT,
-    color: GREEN,
-    lineHeight: 1.45,
-  };
+/**
+ * seccion-1.png (435x615) con el reproductor encima. El panel crema llega
+ * hasta el borde inferior del PNG (fila 613 de 615), así que el reproductor
+ * sube REPRODUCTOR_SOLAPE px: el centro de la banda roja queda justo sobre el
+ * borde inferior del crema, mitad sobre la imagen y mitad sobre el verde, y
+ * "Toca para reproducir" queda debajo, sobre el verde.
+ */
+function Seccion1() {
   return (
-    <Marco
-      label="Lo más importante es estar juntos"
-      // Abajo a la izquierda va la luna navideña (3 dic 2026), no una flor.
-      flores={["sup-der", { esquina: "inf-izq", file: "luna.png" }]}
-      // Aire arriba y abajo para que la flor y la luna no tapen el texto.
-      // Laterales de 14px para que las dos columnas de abajo quepan.
-      padding="124px 14px 136px"
-    >
-      <h2
-        style={{
-          margin: 0,
-          fontFamily: TITLE_FONT,
-          fontWeight: "normal",
-          fontSize: "clamp(34px, 10.5vw, 48px)",
-          lineHeight: 1,
-          color: GREEN_DARK,
-        }}
-      >
-        <span style={{ display: "block" }}>Lo más importante</span>
-        <span style={{ display: "block" }}>es estar juntos</span>
-      </h2>
-
-      <p style={{ ...texto, marginTop: 20, fontSize: "clamp(16px, 4.4vw, 19px)", fontWeight: 500 }}>
-        Los meses pasan volando y la rutina muchas veces nos mantiene ocupados, pero hay algo que nunca debe
-        cambiar: nuestras ganas de seguir siendo familia.
-      </p>
-
-      {/* Dos columnas lado a lado (3 dic 2026, como el diseño): la cursiva en
-          una columna angosta a la izquierda y el árbol, más ancho, a la
-          derecha, alineados abajo. La cursiva tiene ancho fijo (34%, mín.
-          86px) y el árbol se lleva todo el resto, más 10px del padding derecho
-          de la tarjeta (marginRight negativo) para verse lo más grande posible.
-          86 + 8 de gap + 140 (base del árbol) caben desde ~357px de pantalla;
-          más angosto, el árbol baja debajo del texto. */}
+    <section aria-label="Invitación a la Chocolatada Familiar" style={{ background: SECTION_GREEN, paddingBottom: 28 }}>
+      <style>{CHOCO_CSS}</style>
+      <ImagenSeccion
+        file="seccion-1.png"
+        alt="Querida Familia: con gran alegría los invitamos a nuestra Chocolatada Familiar, domingo 20 de diciembre a las 9:00 a.m."
+        eager
+      />
       <div
         style={{
+          position: "relative",
+          zIndex: 1,
+          marginTop: -REPRODUCTOR_SOLAPE,
           display: "flex",
-          flexWrap: "wrap",
-          alignItems: "flex-end",
-          gap: 8,
-          marginTop: 22,
-          marginRight: -10,
+          justifyContent: "center",
         }}
       >
-        <p
-          style={{
-            ...texto,
-            flex: "0 0 max(86px, 34%)",
-            minWidth: 0,
-            fontSize: "clamp(14px, 3.7vw, 16px)",
-            lineHeight: 1.4,
-            fontStyle: "italic",
-            textAlign: "left",
-          }}
-        >
-          Esto se trata de volvernos a escucharnos reír, darnos ese abrazo que quedó pendiente y recordar que, pase lo
-          que pase, nos tenemos los unos a los otros...
-        </p>
-        <div style={{ flex: "1 1 140px", minWidth: 0 }}>
-          <ArbolImg />
-        </div>
+        <Reproductor />
       </div>
-    </Marco>
+    </section>
+  );
+}
+
+function Seccion2() {
+  return (
+    <section aria-label="Lo más importante es estar juntos" style={{ background: SECTION_GREEN }}>
+      <ImagenSeccion
+        file="seccion-2.png"
+        alt="Lo más importante es estar juntos. Los meses pasan volando y la rutina muchas veces nos mantiene ocupados, pero hay algo que nunca debe cambiar: nuestras ganas de seguir siendo familia. Esto se trata de volver a escucharnos reír, darnos ese abrazo que quedó pendiente y recordar que, pase lo que pase, nos tenemos los unos a los otros."
+      />
+    </section>
   );
 }
 
@@ -745,7 +474,7 @@ export default function InvitationChocolatada({
   const [opened, setOpened] = useState(false);
 
   // Con la portada cerrada no hay scroll; al abrir, el scroll continuo
-  // empieza desde la sección 2.
+  // empieza desde la sección 1 (seccion-1.png).
   useEffect(() => {
     const html = document.documentElement;
     const body = document.body;
@@ -763,12 +492,12 @@ export default function InvitationChocolatada({
   }, [opened]);
 
   return (
-    <div style={{ width: "100%", maxWidth: 430, margin: "0 auto", background: CREAM }}>
+    <div style={{ width: "100%", maxWidth: 430, margin: "0 auto", background: opened ? SECTION_GREEN : CREAM }}>
       {demo && <DemoBanner />}
       {opened ? (
         <>
-          <InvitacionSection familia={familia} />
-          <ImportanteSection />
+          <Seccion1 />
+          <Seccion2 />
         </>
       ) : (
         <Gate familia={familia} onOpen={() => setOpened(true)} />
