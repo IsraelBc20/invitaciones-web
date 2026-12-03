@@ -1051,20 +1051,26 @@ function Seccion4({ photosPath }: { photosPath: string }) {
 }
 
 // ─── Sección "La fecha se acerca" (3 dic 2026) ───────────────────────────────
-// seccion-4.png (385x533: marco a rayas, "¡La fecha se acerca!" y el texto
-// largo) con dos cosas encima, en cqw de la imagen:
-//   - la cuenta regresiva en el hueco bajo el título (filas 76-168 del PNG);
+// seccion-4.png (marco a rayas, "¡La fecha se acerca!" y el texto largo) con
+// dos cosas encima, en cqw de la imagen:
+//   - la cuenta regresiva en el hueco bajo el título;
 //   - el botón "Confirmar asistencia": boton-perrito.png DETRÁS y
 //     boton-pildora.png (píldora verde con las patitas) ADELANTE. El perrito
 //     sube con el scroll y asoma la cabeza por encima de la píldora.
 // seccion-4.png es de la familia (su texto es personal): sale de photosPath y
 // la demo, sin la suya, muestra un fondo crema genérico (FondoFechaGenerico).
 // La píldora y el perrito son del diseño: salen siempre de la carpeta del demo.
-// Medidas en px de seccion-4.png; si se cambia algún PNG, volver a medir.
+//
+// Unidades: todas las medidas de abajo están en una caja de 385x533. El PNG
+// actual (3 dic 2026) mide 555x768, la misma proporción a 1,44x: dividir sus
+// filas por 1,44 para pasarlas a estas unidades. Medido sobre él: el título
+// termina en la 75, el texto va de la 171 a la 357, las rayas de abajo
+// empiezan en la ~516 y las de los costados ocupan ~16. Si se cambia el PNG,
+// volver a medir y revisar las constantes del contador y del botón.
 
 const FECHA_W = 385;
 const FECHA_H = 533;
-/** px de seccion-4.png → cqw de la caja de la sección. */
+/** unidades de la caja (385 de ancho) → cqw de la caja de la sección. */
 const uf = (px: number) => `${((px / FECHA_W) * 100).toFixed(4)}cqw`;
 
 // Fecha del evento (la misma que muestra seccion-1.png: domingo 20 de
@@ -1077,22 +1083,24 @@ const WA_CONFIRMAR = "51993092110";
 const mensajeConfirmar = (familia: [string, string]) =>
   `¡Hola! Con mucha alegría confirmo mi asistencia a la Chocolatada Familiar de la ${familia.join(" ")} el domingo 20 de diciembre. ¡Allí estaremos para compartir un chocolate calientito, abrazos y mucho cariño en esta Navidad!`;
 
+// Zona libre para el botón: del final del texto (357) a las rayas (~516).
 // Píldora: 1366x384; su cuerpo verde empieza al 17% de su alto (arriba van
-// las patitas). Al 70% del ancho, terminando en la fila 500.
-const PILDORA_W = FECHA_W * 0.7;
+// las patitas). Al 62% del ancho, terminando 24 unidades antes de las rayas
+// (3 dic 2026: antes 70% y pegada al borde).
+const PILDORA_W = FECHA_W * 0.62;
 const PILDORA_H = PILDORA_W * (384 / 1366);
-const PILDORA_ABAJO = 500;
+const PILDORA_ABAJO = 492;
 const PILDORA_ARRIBA = PILDORA_ABAJO - PILDORA_H;
 const PILDORA_CUERPO = PILDORA_ARRIBA + PILDORA_H * 0.17;
 // Perrito: 737x768, centrado entre las patitas (48,5% del ancho de la píldora).
-const PERRO_W = 104;
+const PERRO_W = 92;
 const PERRO_H = PERRO_W * (768 / 737);
 const PERRO_CENTRO_X = (FECHA_W - PILDORA_W) / 2 + PILDORA_W * 0.485;
 // Empieza con su borde de arriba justo en el cuerpo de la píldora (no se ve
-// nada) y termina mostrando el 64% de arriba: orejas, gorro, ojos y nariz.
-// Así su borde de arriba (fila ~368) no toca el texto (termina en la 357).
+// nada) y termina mostrando el 62% de arriba: orejas, gorro, ojos y nariz.
+// Su borde de arriba queda en la ~377: 20 unidades debajo del texto (357).
 const PERRO_TOP_INICIO = PILDORA_CUERPO;
-const PERRO_TOP_FINAL = PILDORA_CUERPO - PERRO_H * 0.64;
+const PERRO_TOP_FINAL = PILDORA_CUERPO - PERRO_H * 0.62;
 const PERRO_RECORRIDO = PERRO_TOP_INICIO - PERRO_TOP_FINAL;
 // Ventana que recorta al perrito por abajo (justo arriba del borde inferior
 // de la píldora): lo que baja de ahí nunca se ve.
@@ -1193,7 +1201,7 @@ function Contador() {
   ];
   const numero: React.CSSProperties = {
     fontFamily: THEPHIR_FONT,
-    fontSize: "11cqw",
+    fontSize: "10cqw",
     lineHeight: 1,
     color: SECTION_GREEN,
     fontVariantNumeric: "tabular-nums",
@@ -1207,28 +1215,31 @@ function Contador() {
           : "Cuenta regresiva"
       }
       style={{
+        // Todo el hueco entre el título (75) y el texto (171), con el
+        // contador centrado: deja ~16 unidades libres arriba y abajo.
         position: "absolute",
-        left: "8%",
-        right: "8%",
-        top: uf(88),
-        height: uf(72),
+        left: "6%",
+        right: "6%",
+        top: uf(75),
+        height: uf(171 - 75),
         display: "flex",
-        alignItems: "flex-start",
+        alignItems: "center",
         justifyContent: "center",
-        gap: "1.6cqw",
       }}
     >
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "center", gap: "2.2cqw" }}>
       {partes.map(([n, etiqueta], k) => (
         <div key={etiqueta} aria-hidden="true" style={{ display: "contents" }}>
-          {k > 0 && <span style={{ ...numero, fontSize: "9cqw" }}>:</span>}
-          <span style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: "13cqw" }}>
+          {k > 0 && <span style={{ ...numero, fontSize: "8cqw", lineHeight: 1.2 }}>:</span>}
+          <span style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: "15cqw" }}>
             <span style={numero}>{n}</span>
             <span
               style={{
-                marginTop: "1.6cqw",
+                marginTop: "2.6cqw",
                 fontFamily: THEPHIR_FONT,
                 fontSize: "3.4cqw",
-                letterSpacing: "0.04em",
+                lineHeight: 1.2,
+                letterSpacing: "0.06em",
                 color: SECTION_GREEN,
                 opacity: 0.85,
               }}
@@ -1238,6 +1249,7 @@ function Contador() {
           </span>
         </div>
       ))}
+      </div>
     </div>
   );
 }
@@ -1385,7 +1397,7 @@ function SeccionFecha({ photosPath, familia }: { photosPath: string; familia: [s
               alignItems: "center",
               justifyContent: "center",
               fontFamily: BUTTON_FONT,
-              fontSize: "4.6cqw",
+              fontSize: "4.1cqw",
               letterSpacing: "0.06em",
               color: FRAME,
               whiteSpace: "nowrap",
