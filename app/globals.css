@@ -39,6 +39,32 @@
   font-display: swap;
 }
 
+/* Chocolatada (navidad): ClickerScript para los títulos cursivos, Thephir
+   para "Querida Familia" y la fecha, y Lathusca para el botón de la portada. */
+@font-face {
+  font-family: "ClickerScript";
+  src: url("/fonts/ClickerScript-Regular.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Thephir";
+  src: url("/fonts/Thephir-Light.otf") format("opentype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Lathusca";
+  src: url("/fonts/Awesome-Lathusca.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg: #f6f2ee;
   --bg-2: #ece6df;

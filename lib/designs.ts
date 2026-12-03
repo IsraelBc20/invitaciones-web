@@ -19,12 +19,14 @@ export interface Design {
   preview?: string;
 }
 
-export type Categoria = "boda" | "cumpleanos";
+export type Categoria = "boda" | "cumpleanos" | "evento";
 
 /** Precio en soles por categoría; `antes` se muestra tachado. */
 export const PRECIOS: Record<Categoria, { precio: number; antes?: number }> = {
   boda: { precio: 89, antes: 109 },
   cumpleanos: { precio: 59 },
+  // Provisorio (2 dic 2026): mismo precio que cumpleaños hasta definirlo.
+  evento: { precio: 59 },
 };
 
 export const designs: Design[] = [
@@ -113,6 +115,17 @@ export const designs: Design[] = [
     colores: ["#1B3A6B", "#D4698A", "#B8963E", "#FAFAF8", "#1A1A1A"],
     tags: ["Bodas", "Revista", "Lujo"],
     categoria: "boda",
+  },
+  {
+    id: "chocolatada",
+    nombre: "Chocolatada Familiar",
+    descripcion: "Invitación navideña para reuniones familiares. Cálida y festiva.",
+    ruta: "/chocolatada",
+    galeriaRuta: null,
+    disponible: true,
+    colores: ["#1B3A2B", "#FFF4E8", "#C62828", "#2E7D32"],
+    tags: ["Navidad", "Familiar", "Fiestas"],
+    categoria: "evento",
   },
   // Futuros diseños se agregan aquí:
 ];
