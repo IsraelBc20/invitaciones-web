@@ -5,7 +5,7 @@
 // son imágenes completas diseñadas por el usuario (seccion-1.png con el
 // reproductor encima, y seccion-2.png sola).
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useMusic } from "@/app/components/shared/useMusic";
 import { ChevronLeft, ChevronRight, Snowflake, X } from "lucide-react";
@@ -260,7 +260,6 @@ const CHOCO_CSS = `
 .choco-player:focus-visible { outline: 2px solid ${RED}; outline-offset: 4px; border-radius: 12px; }
 @media (prefers-reduced-motion: reduce) {
   .choco-disc, .choco-playing .choco-wave rect { animation: none; }
-  .choco-tira { transition: none !important; }
 }
 `;
 
@@ -546,45 +545,77 @@ const VENTANA_ABAJO = ESCENARIO_EXTRA + 372;
 // Recorrido de la tira, de la posición inicial a la final.
 const TIRA_RECORRIDO = TIRA_TOP_INICIO - TIRA_TOP_FINAL;
 
-const TIRA_DURACION_MS = 2600;
-const TIRA_EASE = "cubic-bezier(0.22, 1, 0.36, 1)"; // ease-out suave
-
 /** px del diseño (sobre de 340 de ancho) → cqw del escenario. */
 const u = (px: number) => `${((px / SOBRE_W) * 100).toFixed(4)}cqw`;
 
+// Scroll atado (3 dic 2026): mientras se recorre TRAMO_SCROLL, el bloque del
+// sobre queda fijo (sticky) y la tira sube de 0 a 1. Con 70svh la tira (que
+// recorre ~610-670px) avanza casi lo mismo que el dedo: ni brusco ni lento.
+const TRAMO_SCROLL = "70svh";
+// Lo que ocupa el título arriba del escenario; el escenario se achica para
+// que título + escenario quepan en una pantalla mientras está fijo.
+const TITULO_ALTO = "96px";
+
+/** transform de la tira para un progreso p (0 = adentro, 1 = afuera). */
+const transformTira = (p: number) =>
+  `translateX(-50%) translateY(calc(${u(TIRA_RECORRIDO)} * ${(1 - p).toFixed(4)}))`;
+
 /**
- * Progreso de la tira: 0 = adentro del sobre, 1 = afuera del todo.
+ * Progreso de la tira, ATADO AL SCROLL (3 dic 2026; antes era automático con
+ * IntersectionObserver y una transición de 2,6s).
  *
- * MODO ACTUAL (automático): pasa de 0 a 1 una sola vez cuando el sobre entra
- * en pantalla, y la transición CSS de `transform` hace la animación
- * (`transicion` = true).
+ * `seccion` es la <section> alta (pantalla + TRAMO_SCROLL) cuyo `bloque`
+ * interior es sticky. p = 0 cuando la sección llega arriba de la pantalla (el
+ * bloque se fija) y p = 1 cuando se termina de recorrer el tramo (el bloque se
+ * suelta). Antes de llegar, p = 0; después, p = 1. Si el usuario vuelve a
+ * subir, las postales bajan.
  *
- * PARA CAMBIAR A "SCROLL ATADO": reemplazar el cuerpo de este hook por un
- * listener de scroll/resize que calcule p (0..1) según la posición de `ref`
- * en la pantalla (p. ej. 0 cuando el sobre asoma por abajo y 1 cuando su
- * centro llega a la mitad de la pantalla), y devolver `transicion: false`
- * para que el movimiento siga al dedo sin retraso. Lo demás no cambia.
+ * Para no re-renderizar React en cada cuadro, el valor no va a un estado:
+ * `aplicar(p)` lo escribe directo en el DOM. Los eventos de scroll se juntan
+ * en un solo requestAnimationFrame por cuadro.
+ *
+ * Con "reducir movimiento" se aplica p = 1 una vez y no se escucha el scroll.
  */
-function useProgresoTira(ref: React.RefObject<HTMLElement | null>) {
-  const [p, setP] = useState(0);
+function useProgresoTira(
+  seccion: React.RefObject<HTMLElement | null>,
+  bloque: React.RefObject<HTMLElement | null>,
+  aplicar: (p: number) => void
+) {
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    // Con "reducir movimiento" la tira igual pasa a p = 1, pero sin
-    // transición: lo resuelve .choco-tira en CHOCO_CSS.
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting) {
-          setP(1);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.6 }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ref]);
-  return { p, transicion: true };
+    const sec = seccion.current;
+    const blq = bloque.current;
+    if (!sec || !blq) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      aplicar(1);
+      return;
+    }
+    let frame = 0;
+    let ultimo = -1;
+    const medir = () => {
+      frame = 0;
+      const tramo = sec.offsetHeight - blq.offsetHeight;
+      const top = sec.getBoundingClientRect().top;
+      let p = tramo > 0 ? Math.min(1, Math.max(0, -top / tramo)) : 1;
+      // Los altos en svh tienen decimales: sin esto p se quedaba en 0,999.
+      if (p > 0.995) p = 1;
+      else if (p < 0.005) p = 0;
+      if (Math.abs(p - ultimo) > 0.0005) {
+        ultimo = p;
+        aplicar(p);
+      }
+    };
+    const pedir = () => {
+      if (!frame) frame = requestAnimationFrame(medir);
+    };
+    medir();
+    window.addEventListener("scroll", pedir, { passive: true });
+    window.addEventListener("resize", pedir);
+    return () => {
+      window.removeEventListener("scroll", pedir);
+      window.removeEventListener("resize", pedir);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [seccion, bloque, aplicar]);
 }
 
 /**
@@ -819,11 +850,14 @@ function VisorFotos({ fotos, inicio, onCerrar }: { fotos: string[]; inicio: numb
         draggable={false}
         style={{
           display: "block",
-          // Agrandada hasta llenar el ancho disponible sin deformarse ni
-          // pasarse del alto de la pantalla.
-          width: "min(92vw, 640px)",
-          maxHeight: "78svh",
+          // A su tamaño natural como máximo (3 dic 2026): agrandarla por
+          // código no suma calidad, solo la pixela. Si la foto es más grande
+          // que la pantalla, se achica para caber. Al reexportar foto1..4 a
+          // más resolución, el visor las muestra más grandes sin tocar nada.
+          width: "auto",
           height: "auto",
+          maxWidth: "min(92vw, 1000px)",
+          maxHeight: "78svh",
           objectFit: "contain",
           borderRadius: 6,
           boxShadow: "0 10px 40px rgba(0,0,0,0.5)",
@@ -856,8 +890,13 @@ function VisorFotos({ fotos, inicio, onCerrar }: { fotos: string[]; inicio: numb
 }
 
 function Seccion4({ photosPath }: { photosPath: string }) {
-  const sobreRef = useRef<HTMLDivElement>(null);
-  const { p, transicion } = useProgresoTira(sobreRef);
+  const seccionRef = useRef<HTMLElement>(null);
+  const bloqueRef = useRef<HTMLDivElement>(null);
+  const tiraRef = useRef<HTMLDivElement>(null);
+  const aplicar = useCallback((p: number) => {
+    if (tiraRef.current) tiraRef.current.style.transform = transformTira(p);
+  }, []);
+  useProgresoTira(seccionRef, bloqueRef, aplicar);
   const marco = `${photosPath}/fondo-foto.png`;
   const fotos = POSTALES.map((f) => `${photosPath}/${f}`);
   const disponible = useImagenesDisponibles([marco, ...fotos]);
@@ -867,9 +906,28 @@ function Seccion4({ photosPath }: { photosPath: string }) {
 
   return (
     <section
+      ref={seccionRef}
       aria-label="Nuestros recuerdos"
-      style={{ background: SECTION_GREEN, paddingBottom: SECTION_GAP, paddingInline: 16 }}
+      // Alto = una pantalla (el bloque fijo) + el tramo de scroll en el que
+      // suben las postales.
+      style={{ background: SECTION_GREEN, height: `calc(100svh + ${TRAMO_SCROLL})` }}
     >
+      {/* Bloque fijo mientras dura el tramo: título + escenario, centrados en
+          la pantalla. (Verificado: el sticky funciona aunque globals.css
+          ponga overflow-x: hidden en body.) */}
+      <div
+        ref={bloqueRef}
+        style={{
+          position: "sticky",
+          top: 0,
+          height: "100svh",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          paddingInline: 16,
+          boxSizing: "border-box",
+        }}
+      >
       <h2
         style={{
           margin: "0 0 4px",
@@ -884,11 +942,12 @@ function Seccion4({ photosPath }: { photosPath: string }) {
         Nuestros recuerdos
       </h2>
 
-      {/* Escenario: ancho del sobre, nunca más que la pantalla. */}
+      {/* Escenario: ancho del sobre, nunca más que la pantalla y, a lo alto,
+          lo justo para que título + escenario quepan en una pantalla. */}
       <div
         style={{
           position: "relative",
-          width: "min(100%, 360px)",
+          width: `min(100%, 360px, calc((100svh - ${TITULO_ALTO}) * ${SOBRE_W} / ${ESCENARIO_H}))`,
           margin: "0 auto",
           containerType: "inline-size",
           // El alto NO puede ir en cqw: en su propio estilo el escenario no es
@@ -897,8 +956,7 @@ function Seccion4({ photosPath }: { photosPath: string }) {
           aspectRatio: `${SOBRE_W} / ${ESCENARIO_H}`,
         }}
       >
-        {/* z1: sobre abierto. El ref va aquí: es lo que se mira para disparar. */}
-        <div ref={sobreRef} style={{ position: "absolute", left: 0, top: u(ESCENARIO_EXTRA), width: "100%", height: u(SOBRE_H) }} />
+        {/* z1: sobre abierto. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={`${DEMO_PHOTOS_PATH}/sobre-atras.png`}
@@ -922,6 +980,7 @@ function Seccion4({ photosPath }: { photosPath: string }) {
           }}
         >
           <div
+            ref={tiraRef}
             className="choco-tira"
             style={{
               position: "absolute",
@@ -931,9 +990,9 @@ function Seccion4({ photosPath }: { photosPath: string }) {
               display: "flex",
               flexDirection: "column",
               gap: u(POSTAL_GAP),
-              // p = 0: corrida hacia abajo todo el recorrido; p = 1: en su lugar.
-              transform: `translateX(-50%) translateY(calc(${u(TIRA_RECORRIDO)} * ${1 - p}))`,
-              transition: transicion ? `transform ${TIRA_DURACION_MS}ms ${TIRA_EASE}` : "none",
+              // Arranca adentro (p = 0); useProgresoTira lo actualiza con el
+              // scroll escribiendo el transform directo en el DOM.
+              transform: transformTira(0),
               willChange: "transform",
               filter: "drop-shadow(0 1cqw 2cqw rgba(0,0,0,0.25))",
             }}
@@ -970,6 +1029,7 @@ function Seccion4({ photosPath }: { photosPath: string }) {
           }}
         />
       </div>
+      </div>
 
       {visor !== null && fotosOk.length > 0 && (
         <VisorFotos fotos={fotosOk} inicio={visor} onCerrar={() => setVisor(null)} />
@@ -1005,7 +1065,17 @@ export default function InvitationChocolatada({
     const body = document.body;
     if (opened) {
       window.scrollTo(0, 0);
-      return;
+      // globals.css pone overflow-x: hidden en body, y eso lo vuelve un
+      // contenedor de scroll: el position: sticky de la sección 4 quedaba
+      // pegado al body (que no scrollea) y no se fijaba nunca. clip recorta
+      // igual lo que se sale de costado pero no crea contenedor de scroll.
+      // (Safari < 16 no conoce clip: ahí queda hidden y las postales igual
+      // suben con el scroll, solo que sin fijarse.)
+      const prevX = body.style.overflowX;
+      body.style.overflowX = "clip";
+      return () => {
+        body.style.overflowX = prevX;
+      };
     }
     const prev = [html.style.overflow, body.style.overflow, html.style.overscrollBehavior];
     html.style.overflow = "hidden";
