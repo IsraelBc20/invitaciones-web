@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useMusic } from "@/app/components/shared/useMusic";
-import { Snowflake } from "lucide-react";
+import { ChevronLeft, ChevronRight, Snowflake, X } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
 import { venueFor, VENUE_FAM_BARRIENTOS } from "@/lib/venue";
 
@@ -494,28 +494,42 @@ function Seccion3({ demo }: { demo: boolean }) {
   );
 }
 
-// ─── Sección 4: galería del sobre (3 dic 2026) ───────────────────────────────
+// ─── Sección 4: sobre con postales (3 dic 2026) ──────────────────────────────
 // Tres capas dentro de un "escenario" con container-type: inline-size, así todo
 // se mide en cqw y escala con el ancho:
 //   z1  sobre-atras.png   el sobre abierto, fijo.
-//   z2  ventana           caja con overflow hidden; adentro, fotos-tira.png,
-//                         que sube con translateY.
+//   z2  ventana           caja con overflow hidden; adentro, la tira de 4
+//                         postales apiladas (foto1 arriba), que sube con
+//                         translateY.
 //   z3  sobre-frente.png  el bolsillo del sobre: tapa la base de la tira.
 //
-// Medidas reales (px): sobre-atras 340x383, sobre-frente 343x218, fotos-tira
-// 303x892. Todas las coordenadas de abajo están en px de sobre-atras (340 de
-// ancho = 100% del sobre). El frente calza con el sobre de atrás corrido
-// (-4, 165): se midió comparando píxeles (error medio 12,7 sobre 255²). Su
-// borde de arriba es una V: arriba en los costados (fila 177) y abajo en el
-// centro (fila 246). Si se cambia algún PNG, volver a medir todo esto.
+// Medidas reales (px): sobre-atras 340x383, sobre-frente 343x218, fondo-foto
+// 998x768, foto1..4 ~265x182-196. Las coordenadas del sobre están en px de
+// sobre-atras (340 de ancho = 100% del sobre). El frente calza con el sobre de
+// atrás corrido (-4, 165): se midió comparando píxeles. Su borde de arriba es
+// una V: fila 177 en los costados y 246 en el centro. Si se cambia algún PNG,
+// volver a medir todo esto.
+//
+// Rutas: el sobre es decorativo y sale siempre de /chocolatada-demo/photos.
+// El marco y las fotos salen de photosPath: la ruta cliente pasa
+// /chocolatada/fam-barrientos; la demo usa /chocolatada-demo/photos, donde
+// todavía no hay fotos: ahí se ven recuadros "Foto de ejemplo" hasta que se
+// copien foto1..foto4 (y fondo-foto.png) con esos nombres.
 
 const SOBRE_W = 340;
 const SOBRE_H = 383;
 const FRENTE = { x: -4, y: 165, w: 343, h: 218 };
-const TIRA_RATIO = 892 / 303;
+
+const POSTALES = ["foto1.png", "foto2.png", "foto3.png", "foto4.png"];
+const MARCO_RATIO = 768 / 998; // fondo-foto.png
+// Hueco para la foto dentro del marco, en % del marco: deja libre el
+// troquelado (~50-75px del PNG) y tiene la proporción de las fotos (~1,37).
+const HUECO = { x: 8, y: 10.2 };
 // La tira, más angosta que el sobre para que parezca que está adentro.
 const TIRA_W = SOBRE_W * 0.72;
-const TIRA_H = TIRA_W * TIRA_RATIO;
+const POSTAL_H = TIRA_W * MARCO_RATIO;
+const POSTAL_GAP = 8;
+const TIRA_H = POSTALES.length * POSTAL_H + (POSTALES.length - 1) * POSTAL_GAP;
 // Dónde queda el borde de ARRIBA de la tira (coordenadas del sobre):
 // - al inicio asoma apenas por la V de la boca;
 // - al final su borde de ABAJO queda en la fila 300, tapado por el frente.
@@ -573,9 +587,282 @@ function useProgresoTira(ref: React.RefObject<HTMLElement | null>) {
   return { p, transicion: true };
 }
 
-function Seccion4() {
+/**
+ * Qué imágenes existen (true) o fallaron (false); null mientras cargan. Se
+ * revisa en el navegador para que la demo, sin fotos, muestre los recuadros
+ * de ejemplo en vez de imágenes rotas.
+ */
+function useImagenesDisponibles(srcs: string[]) {
+  const clave = srcs.join("|");
+  const [estado, setEstado] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    let vivo = true;
+    for (const src of clave.split("|")) {
+      const img = new window.Image();
+      img.onload = () => vivo && setEstado((e) => ({ ...e, [src]: true }));
+      img.onerror = () => vivo && setEstado((e) => ({ ...e, [src]: false }));
+      img.src = src;
+    }
+    return () => {
+      vivo = false;
+    };
+  }, [clave]);
+  return (src: string): boolean | null => (src in estado ? estado[src] : null);
+}
+
+/** Una postal: marco fondo-foto.png con la foto en el hueco del medio. */
+function Postal({
+  marco,
+  foto,
+  numero,
+  marcoOk,
+  fotoOk,
+  onAbrir,
+}: {
+  marco: string;
+  foto: string;
+  numero: number;
+  marcoOk: boolean | null;
+  fotoOk: boolean | null;
+  onAbrir: () => void;
+}) {
+  const hueco: React.CSSProperties = {
+    position: "absolute",
+    left: `${HUECO.x}%`,
+    right: `${HUECO.x}%`,
+    top: `${HUECO.y}%`,
+    bottom: `${HUECO.y}%`,
+  };
+  const contenido = (
+    <>
+      {marcoOk ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={marco} alt="" aria-hidden="true" draggable={false} style={{ display: "block", width: "100%", height: "100%" }} />
+      ) : (
+        // Sin fondo-foto.png (demo): un marco crema liso.
+        <span style={{ position: "absolute", inset: 0, background: FRAME, borderRadius: "1.6cqw" }} />
+      )}
+      {fotoOk ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={foto}
+          alt=""
+          draggable={false}
+          style={{ ...hueco, width: `${100 - 2 * HUECO.x}%`, height: `${100 - 2 * HUECO.y}%`, objectFit: "cover" }}
+        />
+      ) : fotoOk === false ? (
+        <span
+          style={{
+            ...hueco,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            border: `0.5cqw dashed ${SECTION_GREEN}`,
+            color: SECTION_GREEN,
+            fontFamily: SERIF_FONT,
+            fontWeight: 600,
+            fontSize: "4.2cqw",
+          }}
+        >
+          Foto de ejemplo
+        </span>
+      ) : null}
+    </>
+  );
+  const caja: React.CSSProperties = {
+    position: "relative",
+    display: "block",
+    width: "100%",
+    aspectRatio: `${998} / ${768}`,
+    padding: 0,
+    border: 0,
+    background: "transparent",
+  };
+  // Solo las postales con foto real se amplían.
+  return fotoOk ? (
+    <button type="button" onClick={onAbrir} aria-label={`Ampliar foto ${numero}`} style={{ ...caja, cursor: "zoom-in" }}>
+      {contenido}
+    </button>
+  ) : (
+    <div style={caja} aria-hidden="true">
+      {contenido}
+    </div>
+  );
+}
+
+/**
+ * Visor a pantalla completa con las fotos sin marco. Se pasa entre fotos con
+ * swipe (Pointer Events: touch y mouse), con las flechas en pantalla o con
+ * las flechas del teclado; se cierra con la X, tocando el fondo o con Escape.
+ * Mientras está abierto bloquea el scroll de la página.
+ */
+function VisorFotos({ fotos, inicio, onCerrar }: { fotos: string[]; inicio: number; onCerrar: () => void }) {
+  const [i, setI] = useState(inicio);
+  const [arrastre, setArrastre] = useState(0);
+  const gesto = useRef<{ x: number; y: number; movio: boolean } | null>(null);
+  const cerrarRef = useRef<HTMLButtonElement>(null);
+  const n = fotos.length;
+  const ir = (d: number) => setI((v) => (v + d + n) % n);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCerrar();
+      else if (e.key === "ArrowLeft") setI((v) => (v - 1 + n) % n);
+      else if (e.key === "ArrowRight") setI((v) => (v + 1) % n);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [n, onCerrar]);
+
+  // Bloquea el scroll del fondo y devuelve el foco al cerrar.
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const prev = [html.style.overflow, body.style.overflow];
+    const foco = document.activeElement as HTMLElement | null;
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    cerrarRef.current?.focus();
+    return () => {
+      [html.style.overflow, body.style.overflow] = prev;
+      foco?.focus?.();
+    };
+  }, []);
+
+  const flecha: React.CSSProperties = {
+    position: "absolute",
+    top: "50%",
+    transform: "translateY(-50%)",
+    width: 44,
+    height: 44,
+    borderRadius: "50%",
+    border: 0,
+    background: "rgba(255, 245, 234, 0.16)",
+    color: FRAME,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    cursor: "pointer",
+    zIndex: 2,
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Foto ${i + 1} de ${n}`}
+      onPointerDown={(e) => {
+        gesto.current = { x: e.clientX, y: e.clientY, movio: false };
+      }}
+      onPointerMove={(e) => {
+        const g = gesto.current;
+        if (!g) return;
+        const dx = e.clientX - g.x;
+        if (Math.abs(dx) > 8) g.movio = true;
+        setArrastre(dx);
+      }}
+      onPointerUp={(e) => {
+        const g = gesto.current;
+        gesto.current = null;
+        setArrastre(0);
+        if (!g) return;
+        const dx = e.clientX - g.x;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - g.y)) {
+          ir(dx < 0 ? 1 : -1);
+        } else if (!g.movio && e.target === e.currentTarget) {
+          // Toque en el fondo oscuro (no en la foto ni en los botones).
+          onCerrar();
+        }
+      }}
+      onPointerCancel={() => {
+        gesto.current = null;
+        setArrastre(0);
+      }}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 200,
+        background: "rgba(10, 22, 18, 0.9)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        touchAction: "pan-y",
+        userSelect: "none",
+      }}
+    >
+      <button
+        ref={cerrarRef}
+        type="button"
+        onClick={onCerrar}
+        aria-label="Cerrar"
+        style={{ ...flecha, top: "calc(env(safe-area-inset-top, 0px) + 16px)", right: 16, transform: "none" }}
+      >
+        <X size={24} aria-hidden="true" />
+      </button>
+
+      {n > 1 && (
+        <>
+          <button type="button" onClick={() => ir(-1)} aria-label="Foto anterior" style={{ ...flecha, left: 10 }}>
+            <ChevronLeft size={26} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => ir(1)} aria-label="Foto siguiente" style={{ ...flecha, right: 10 }}>
+            <ChevronRight size={26} aria-hidden="true" />
+          </button>
+        </>
+      )}
+
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        key={fotos[i]}
+        src={fotos[i]}
+        alt={`Foto ${i + 1} de ${n} de la familia`}
+        draggable={false}
+        style={{
+          display: "block",
+          // Agrandada hasta llenar el ancho disponible sin deformarse ni
+          // pasarse del alto de la pantalla.
+          width: "min(92vw, 640px)",
+          maxHeight: "78svh",
+          height: "auto",
+          objectFit: "contain",
+          borderRadius: 6,
+          boxShadow: "0 10px 40px rgba(0,0,0,0.5)",
+          transform: `translateX(${arrastre}px)`,
+          transition: arrastre ? "none" : "transform 0.2s ease",
+          pointerEvents: "none",
+        }}
+      />
+
+      <p
+        aria-live="polite"
+        style={{
+          position: "absolute",
+          bottom: "calc(env(safe-area-inset-bottom, 0px) + 20px)",
+          left: 0,
+          right: 0,
+          margin: 0,
+          textAlign: "center",
+          color: FRAME,
+          fontFamily: SERIF_FONT,
+          fontSize: 15,
+          letterSpacing: "0.08em",
+          pointerEvents: "none",
+        }}
+      >
+        {i + 1} / {n}
+      </p>
+    </div>
+  );
+}
+
+function Seccion4({ photosPath }: { photosPath: string }) {
   const sobreRef = useRef<HTMLDivElement>(null);
   const { p, transicion } = useProgresoTira(sobreRef);
+  const marco = `${photosPath}/fondo-foto.png`;
+  const fotos = POSTALES.map((f) => `${photosPath}/${f}`);
+  const disponible = useImagenesDisponibles([marco, ...fotos]);
+  const fotosOk = fotos.filter((f) => disponible(f) === true);
+  const [visor, setVisor] = useState<number | null>(null);
   const capa: React.CSSProperties = { position: "absolute", display: "block", height: "auto", pointerEvents: "none" };
 
   return (
@@ -612,6 +899,7 @@ function Seccion4() {
       >
         {/* z1: sobre abierto. El ref va aquí: es lo que se mira para disparar. */}
         <div ref={sobreRef} style={{ position: "absolute", left: 0, top: u(ESCENARIO_EXTRA), width: "100%", height: u(SOBRE_H) }} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={`${DEMO_PHOTOS_PATH}/sobre-atras.png`}
           alt=""
@@ -633,27 +921,40 @@ function Seccion4() {
             overflow: "hidden",
           }}
         >
-          <img
-            src={`${DEMO_PHOTOS_PATH}/fotos-tira.png`}
-            alt="Fotos de la familia en chocolatadas anteriores"
+          <div
             className="choco-tira"
-            draggable={false}
-            loading="lazy"
             style={{
-              ...capa,
+              position: "absolute",
               left: "50%",
               top: u(ESCENARIO_EXTRA + TIRA_TOP_FINAL),
               width: u(TIRA_W),
+              display: "flex",
+              flexDirection: "column",
+              gap: u(POSTAL_GAP),
               // p = 0: corrida hacia abajo todo el recorrido; p = 1: en su lugar.
               transform: `translateX(-50%) translateY(calc(${u(TIRA_RECORRIDO)} * ${1 - p}))`,
               transition: transicion ? `transform ${TIRA_DURACION_MS}ms ${TIRA_EASE}` : "none",
               willChange: "transform",
               filter: "drop-shadow(0 1cqw 2cqw rgba(0,0,0,0.25))",
             }}
-          />
+          >
+            {fotos.map((foto, k) => (
+              <Postal
+                key={foto}
+                marco={marco}
+                foto={foto}
+                numero={k + 1}
+                marcoOk={disponible(marco)}
+                fotoOk={disponible(foto)}
+                onAbrir={() => setVisor(fotosOk.indexOf(foto))}
+              />
+            ))}
+          </div>
         </div>
 
-        {/* z3: frente del sobre, tapando la base de la tira. */}
+        {/* z3: frente del sobre, tapando la base de la tira. No recibe toques:
+            los clics pasan a la postal de abajo. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={`${DEMO_PHOTOS_PATH}/sobre-frente.png`}
           alt=""
@@ -669,6 +970,10 @@ function Seccion4() {
           }}
         />
       </div>
+
+      {visor !== null && fotosOk.length > 0 && (
+        <VisorFotos fotos={fotosOk} inicio={visor} onCerrar={() => setVisor(null)} />
+      )}
     </section>
   );
 }
@@ -678,8 +983,16 @@ function Seccion4() {
 export default function InvitationChocolatada({
   demo = false,
   familia = ["Fam.", "Barrientos"],
+  photosPath = DEMO_PHOTOS_PATH,
 }: {
   demo?: boolean;
+  /**
+   * Fotos propias de la invitación (postales del sobre: fondo-foto.png y
+   * foto1..foto4.png). La demo usa /chocolatada-demo/photos y la ruta cliente
+   * su carpeta (/chocolatada/fam-barrientos). Lo decorativo (portada,
+   * secciones en imagen, sobre) sale siempre de la carpeta del demo.
+   */
+  photosPath?: string;
   /** Título de la portada en dos líneas. */
   familia?: [string, string];
 }) {
@@ -711,7 +1024,7 @@ export default function InvitationChocolatada({
           <Seccion1 />
           <Seccion2 />
           <Seccion3 demo={demo} />
-          <Seccion4 />
+          <Seccion4 photosPath={photosPath} />
         </>
       ) : (
         <Gate familia={familia} onOpen={() => setOpened(true)} />
