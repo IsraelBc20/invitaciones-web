@@ -5,7 +5,7 @@
 // son imágenes completas diseñadas por el usuario (seccion-1.png con el
 // reproductor encima, y seccion-2.png sola).
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMusic } from "@/app/components/shared/useMusic";
 import { Snowflake } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
@@ -287,6 +287,7 @@ const CHOCO_CSS = `
 .choco-player:focus-visible { outline: 2px solid ${RED}; outline-offset: 4px; border-radius: 12px; }
 @media (prefers-reduced-motion: reduce) {
   .choco-disc, .choco-playing .choco-wave rect { animation: none; }
+  .choco-tira { transition: none !important; }
 }
 `;
 
@@ -520,6 +521,185 @@ function Seccion3({ demo }: { demo: boolean }) {
   );
 }
 
+// ─── Sección 4: galería del sobre (3 dic 2026) ───────────────────────────────
+// Tres capas dentro de un "escenario" con container-type: inline-size, así todo
+// se mide en cqw y escala con el ancho:
+//   z1  sobre-atras.png   el sobre abierto, fijo.
+//   z2  ventana           caja con overflow hidden; adentro, fotos-tira.png,
+//                         que sube con translateY.
+//   z3  sobre-frente.png  el bolsillo del sobre: tapa la base de la tira.
+//
+// Medidas reales (px): sobre-atras 340x383, sobre-frente 343x218, fotos-tira
+// 303x892. Todas las coordenadas de abajo están en px de sobre-atras (340 de
+// ancho = 100% del sobre). El frente calza con el sobre de atrás corrido
+// (-4, 165): se midió comparando píxeles (error medio 12,7 sobre 255²). Su
+// borde de arriba es una V: arriba en los costados (fila 177) y abajo en el
+// centro (fila 246). Si se cambia algún PNG, volver a medir todo esto.
+
+const SOBRE_W = 340;
+const SOBRE_H = 383;
+const FRENTE = { x: -4, y: 165, w: 343, h: 218 };
+const TIRA_RATIO = 892 / 303;
+// La tira, más angosta que el sobre para que parezca que está adentro.
+const TIRA_W = SOBRE_W * 0.72;
+const TIRA_H = TIRA_W * TIRA_RATIO;
+// Dónde queda el borde de ARRIBA de la tira (coordenadas del sobre):
+// - al inicio asoma apenas por la V de la boca;
+// - al final su borde de ABAJO queda en la fila 300, tapado por el frente.
+//   Como la tira solo sube, su borde de abajo nunca está más arriba que eso:
+//   nunca se ve.
+const TIRA_TOP_INICIO = 230;
+const TIRA_TOP_FINAL = 300 - TIRA_H;
+// Espacio arriba del sobre para que entre la tira entera al final.
+const ESCENARIO_EXTRA = Math.ceil(-TIRA_TOP_FINAL) + 12;
+const ESCENARIO_H = ESCENARIO_EXTRA + SOBRE_H;
+// La ventana recorta lo que baja de la fila 372 (dentro del frente, que llega
+// a la 376): así la tira nunca asoma por debajo del sobre.
+const VENTANA_ABAJO = ESCENARIO_EXTRA + 372;
+// Recorrido de la tira, de la posición inicial a la final.
+const TIRA_RECORRIDO = TIRA_TOP_INICIO - TIRA_TOP_FINAL;
+
+const TIRA_DURACION_MS = 2600;
+const TIRA_EASE = "cubic-bezier(0.22, 1, 0.36, 1)"; // ease-out suave
+
+/** px del diseño (sobre de 340 de ancho) → cqw del escenario. */
+const u = (px: number) => `${((px / SOBRE_W) * 100).toFixed(4)}cqw`;
+
+/**
+ * Progreso de la tira: 0 = adentro del sobre, 1 = afuera del todo.
+ *
+ * MODO ACTUAL (automático): pasa de 0 a 1 una sola vez cuando el sobre entra
+ * en pantalla, y la transición CSS de `transform` hace la animación
+ * (`transicion` = true).
+ *
+ * PARA CAMBIAR A "SCROLL ATADO": reemplazar el cuerpo de este hook por un
+ * listener de scroll/resize que calcule p (0..1) según la posición de `ref`
+ * en la pantalla (p. ej. 0 cuando el sobre asoma por abajo y 1 cuando su
+ * centro llega a la mitad de la pantalla), y devolver `transicion: false`
+ * para que el movimiento siga al dedo sin retraso. Lo demás no cambia.
+ */
+function useProgresoTira(ref: React.RefObject<HTMLElement | null>) {
+  const [p, setP] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // Con "reducir movimiento" la tira igual pasa a p = 1, pero sin
+    // transición: lo resuelve .choco-tira en CHOCO_CSS.
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          setP(1);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.6 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+  return { p, transicion: true };
+}
+
+function Seccion4() {
+  const sobreRef = useRef<HTMLDivElement>(null);
+  const { p, transicion } = useProgresoTira(sobreRef);
+  const capa: React.CSSProperties = { position: "absolute", display: "block", height: "auto", pointerEvents: "none" };
+
+  return (
+    <section
+      aria-label="Nuestros recuerdos"
+      style={{ background: SECTION_GREEN, paddingBottom: SECTION_GAP, paddingInline: 16 }}
+    >
+      <h2
+        style={{
+          margin: "0 0 4px",
+          textAlign: "center",
+          fontFamily: TITLE_FONT,
+          fontWeight: "normal",
+          fontSize: "clamp(34px, 10vw, 44px)",
+          lineHeight: 1.1,
+          color: FRAME,
+        }}
+      >
+        Nuestros recuerdos
+      </h2>
+
+      {/* Escenario: ancho del sobre, nunca más que la pantalla. */}
+      <div
+        style={{
+          position: "relative",
+          width: "min(100%, 360px)",
+          margin: "0 auto",
+          containerType: "inline-size",
+          // El alto NO puede ir en cqw: en su propio estilo el escenario no es
+          // su contenedor y cqw tomaría el ancho de la pantalla. aspect-ratio
+          // lo ata a su propio ancho.
+          aspectRatio: `${SOBRE_W} / ${ESCENARIO_H}`,
+        }}
+      >
+        {/* z1: sobre abierto. El ref va aquí: es lo que se mira para disparar. */}
+        <div ref={sobreRef} style={{ position: "absolute", left: 0, top: u(ESCENARIO_EXTRA), width: "100%", height: u(SOBRE_H) }} />
+        <img
+          src={`${DEMO_PHOTOS_PATH}/sobre-atras.png`}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          loading="lazy"
+          style={{ ...capa, zIndex: 1, left: 0, top: u(ESCENARIO_EXTRA), width: "100%" }}
+        />
+
+        {/* z2: ventana con overflow hidden; recorta la tira arriba y abajo. */}
+        <div
+          style={{
+            position: "absolute",
+            zIndex: 2,
+            left: 0,
+            right: 0,
+            top: 0,
+            height: u(VENTANA_ABAJO),
+            overflow: "hidden",
+          }}
+        >
+          <img
+            src={`${DEMO_PHOTOS_PATH}/fotos-tira.png`}
+            alt="Fotos de la familia en chocolatadas anteriores"
+            className="choco-tira"
+            draggable={false}
+            loading="lazy"
+            style={{
+              ...capa,
+              left: "50%",
+              top: u(ESCENARIO_EXTRA + TIRA_TOP_FINAL),
+              width: u(TIRA_W),
+              // p = 0: corrida hacia abajo todo el recorrido; p = 1: en su lugar.
+              transform: `translateX(-50%) translateY(calc(${u(TIRA_RECORRIDO)} * ${1 - p}))`,
+              transition: transicion ? `transform ${TIRA_DURACION_MS}ms ${TIRA_EASE}` : "none",
+              willChange: "transform",
+              filter: "drop-shadow(0 1cqw 2cqw rgba(0,0,0,0.25))",
+            }}
+          />
+        </div>
+
+        {/* z3: frente del sobre, tapando la base de la tira. */}
+        <img
+          src={`${DEMO_PHOTOS_PATH}/sobre-frente.png`}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          loading="lazy"
+          style={{
+            ...capa,
+            zIndex: 3,
+            left: u(FRENTE.x),
+            top: u(ESCENARIO_EXTRA + FRENTE.y),
+            width: u(FRENTE.w),
+          }}
+        />
+      </div>
+    </section>
+  );
+}
+
 // ─── Componente principal ────────────────────────────────────────────────────
 
 export default function InvitationChocolatada({
@@ -558,6 +738,7 @@ export default function InvitationChocolatada({
           <Seccion1 />
           <Seccion2 />
           <Seccion3 demo={demo} />
+          <Seccion4 />
         </>
       ) : (
         <Gate familia={familia} onOpen={() => setOpened(true)} />
