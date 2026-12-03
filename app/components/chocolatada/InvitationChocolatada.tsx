@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useMusic } from "@/app/components/shared/useMusic";
 import { Snowflake } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
+import { venueFor, VENUE_FAM_BARRIENTOS } from "@/lib/venue";
 
 const WHATSAPP = "51993092110";
 const DEMO_PHOTOS_PATH = "/chocolatada-demo/photos";
@@ -26,6 +27,9 @@ const FRAME = "#FFF5EA";
 // Verde detrás de las imágenes de sección: asoma por los bordes transparentes
 // de seccion-1.png y seccion-2.png.
 const SECTION_GREEN = "#163E33";
+// Franja verde entre una sección de imagen y la siguiente (3 dic 2026: criterio
+// para todas las secciones de imagen desde la 3 en adelante).
+const SECTION_GAP = "clamp(32px, 10vw, 48px)";
 
 const TITLE_FONT = '"ClickerScript", cursive';
 const BUTTON_FONT = '"Lathusca", "ClickerScript", serif';
@@ -461,6 +465,61 @@ function Seccion2() {
   );
 }
 
+/**
+ * Sección 3, ubicación: seccion-3.png (453x347) con dos botones encima, en el
+ * hueco crema a la derecha de la señora. Posición y tamaños van en % / cqw del
+ * ancho de la imagen (el wrapper es un contenedor de tamaño), así caen en el
+ * mismo lugar relativo en cualquier ancho. Medidas sobre el PNG: el hueco va
+ * de x≈265 a x≈400 y de y≈160 a y≈285. Si se cambia el PNG, volver a medir.
+ *
+ * Demo: la ubicación de demostración de siempre (venueFor). Cliente: el local
+ * de la Fam. Barrientos en Huaral.
+ */
+function Seccion3({ demo }: { demo: boolean }) {
+  const venue = venueFor(demo, VENUE_FAM_BARRIENTOS);
+  const boton: React.CSSProperties = {
+    display: "block",
+    textAlign: "center",
+    background: SECTION_GREEN,
+    color: FRAME,
+    fontFamily: SERIF_FONT,
+    fontWeight: 700,
+    fontSize: "3.1cqw",
+    letterSpacing: "0.06em",
+    lineHeight: 1.1,
+    textDecoration: "none",
+    padding: "2.4cqw 1.5cqw",
+    borderRadius: "2.6cqw",
+    boxShadow: "0 0.8cqw 2cqw rgba(22, 62, 51, 0.3)",
+    whiteSpace: "nowrap",
+  };
+  return (
+    <section aria-label="Ubicación" style={{ background: SECTION_GREEN, padding: `${SECTION_GAP} 0` }}>
+      <div style={{ position: "relative", containerType: "inline-size" }}>
+        <ImagenSeccion file="seccion-3.png" alt="La chocolatada será en Av. Las Palmeras 156" />
+        <div
+          style={{
+            position: "absolute",
+            left: "59%",
+            width: "29%",
+            top: "47%",
+            display: "flex",
+            flexDirection: "column",
+            gap: "3cqw",
+          }}
+        >
+          <a href={venue.mapsUrl} target="_blank" rel="noopener noreferrer" style={boton}>
+            VER EN MAPS
+          </a>
+          <a href={venue.directionsUrl} target="_blank" rel="noopener noreferrer" style={boton}>
+            ¿CÓMO LLEGAR?
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // ─── Componente principal ────────────────────────────────────────────────────
 
 export default function InvitationChocolatada({
@@ -498,6 +557,7 @@ export default function InvitationChocolatada({
         <>
           <Seccion1 />
           <Seccion2 />
+          <Seccion3 demo={demo} />
         </>
       ) : (
         <Gate familia={familia} onOpen={() => setOpened(true)} />
