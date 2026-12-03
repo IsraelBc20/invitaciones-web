@@ -6,6 +6,7 @@
 // reproductor encima, y seccion-2.png sola).
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { useMusic } from "@/app/components/shared/useMusic";
 import { Snowflake } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
@@ -18,7 +19,6 @@ export const MUSIC_SRC = "/chocolatada-demo/music.mp3";
 
 // Paleta
 const CREAM = "#FFF4E8";
-const GREEN = "#2E7D32";
 const GREEN_DARK = "#1B3A2B";
 const RED = "#C62828";
 const GOLD = "#C9A04C";
@@ -35,16 +35,13 @@ const TITLE_FONT = '"ClickerScript", cursive';
 const BUTTON_FONT = '"Lathusca", "ClickerScript", serif';
 const SERIF_FONT = '"Cormorant Garamond", Georgia, serif';
 
-// Doble trazo verde-rojo del título de la portada: la sombra roja desplazada
-// asoma abajo a la derecha y un filo fino arriba a la izquierda.
-const TITLE_SHADOW = `3px 3px 0 ${RED}, 2px 2px 0 ${RED}, -1px -1px 0 ${RED}`;
-
-// Aire entre la guirnalda y el título de la portada (2 dic 2026: estaba
-// pegado). La señora resta este mismo valor de su alto máximo.
-const GATE_GAP = "clamp(20px, 6svh, 64px)";
-
-// guirnalda-superior.png mide 1366x651: su alto es el 47,7% del ancho.
-const GUIRNALDA_RATIO = 651 / 1366;
+// Portada (3 dic 2026): intro.png es la portada completa sin el botón
+// (guirnalda, copos, "Fam. Barrientos", la señora con el perrito). Mide
+// 1080x1920 y su fondo es este crema: rellena lo que sobra en pantallas más
+// altas que 9:16 sin que se note la costura.
+const INTRO_W = 1080;
+const INTRO_H = 1920;
+const INTRO_CREAM = "#FFF5EB";
 
 // ─── Banner de demo (solo /chocolatada) ──────────────────────────────────────
 
@@ -133,6 +130,22 @@ function ConTilde({ vocal }: { vocal: string }) {
   );
 }
 
+/**
+ * Portada: intro.png a pantalla completa, sin recortar ni deformar, y solo el
+ * botón encima.
+ *
+ * La imagen (9:16) es más baja que la pantalla de un celular (~9:19,5): va
+ * ajustada al ANCHO y apoyada ABAJO, para que la señora toque el borde
+ * inferior; arriba queda una franja del mismo crema que su fondo. (Con
+ * object-fit: cover se perdían ~40px por lado: adornos de la guirnalda y la
+ * olla.) En pantallas más anchas que 9:16 se ajusta al alto y queda centrada.
+ *
+ * El botón va en % / cqw de la caja de la imagen, así cae siempre en el mismo
+ * lugar: medido sobre el PNG, el título termina en la fila 1070 y la cabeza de
+ * la señora empieza a la derecha (fila 1166 en x=800, 1199 en x=760). El botón
+ * arranca al 56% del alto y no pasa de ±21% del ancho desde el centro, así
+ * entra en ese hueco sin tocarla. Si se cambia intro.png, volver a medir.
+ */
 function Gate({ familia, onOpen }: { familia: [string, string]; onOpen: () => void }) {
   return (
     <section
@@ -140,9 +153,9 @@ function Gate({ familia, onOpen }: { familia: [string, string]; onOpen: () => vo
       style={{
         // Fija a la pantalla (2 dic 2026): con position relative el <body>
         // (min-height: 100vh en globals.css) estiraba el contenedor por
-        // encima de 100svh y en el celular la portada se deslizaba y dejaba
-        // ver crema vacío debajo de la señora. Además, mientras está cerrada,
-        // InvitationChocolatada bloquea el scroll de html y body.
+        // encima de 100svh y en el celular la portada se deslizaba. Además,
+        // mientras está cerrada, InvitationChocolatada bloquea el scroll de
+        // html y body.
         position: "fixed",
         top: 0,
         left: 0,
@@ -154,102 +167,62 @@ function Gate({ familia, onOpen }: { familia: [string, string]; onOpen: () => vo
         overflow: "hidden",
         overscrollBehavior: "none",
         touchAction: "none",
-        background: CREAM,
+        background: INTRO_CREAM,
       }}
     >
-      {/* Fondo crema con copos (ya vienen en el PNG) */}
-      <img
-        src={`${DEMO_PHOTOS_PATH}/fondo1.png`}
-        alt=""
-        aria-hidden="true"
-        draggable={false}
-        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
-      />
-
-      {/* Guirnalda pegada al borde superior */}
-      <img
-        src={`${DEMO_PHOTOS_PATH}/guirnalda-superior.png`}
-        alt=""
-        aria-hidden="true"
-        draggable={false}
-        style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "auto", zIndex: 1 }}
-      />
-
-      {/* Señora cocinando con el bulldog: esquina inferior derecha. Es parte
-          del diseño, así que sale siempre de la carpeta del demo. Se dimensiona
-          por alto y nunca sube más allá del botón (guirnalda + título + botón
-          ocupan ~47,7% del ancho + GATE_GAP + 230px desde arriba; se dejan
-          10px más de aire). */}
-      <img
-        src={`${DEMO_PHOTOS_PATH}/portada-cocina.png`}
-        alt="Señora preparando chocolate caliente junto a su bulldog"
-        draggable={false}
-        style={{
-          position: "absolute",
-          right: 0,
-          bottom: 0,
-          height: `min(54svh, 540px, calc(100svh - min(100vw, 430px) * ${GUIRNALDA_RATIO} - ${GATE_GAP} - 240px))`,
-          width: "auto",
-          maxWidth: "82%",
-          objectFit: "contain",
-          objectPosition: "right bottom",
-          zIndex: 1,
-        }}
-      />
-
-      {/* Título + botón, justo debajo de la guirnalda */}
+      {/* Caja con la proporción de intro.png: ancho completo (o el alto, en
+          pantallas anchas), pegada abajo. Es el contenedor de los cqw. */}
       <div
         style={{
-          position: "relative",
-          zIndex: 2,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          paddingTop: `calc(min(100vw, 430px) * ${GUIRNALDA_RATIO} + ${GATE_GAP})`,
-          paddingInline: 16,
+          position: "absolute",
+          left: "50%",
+          bottom: 0,
+          transform: "translateX(-50%)",
+          width: `min(100%, calc(100svh * ${INTRO_W} / ${INTRO_H}))`,
+          aspectRatio: `${INTRO_W} / ${INTRO_H}`,
+          containerType: "inline-size",
         }}
       >
-        <h1
+        <Image
+          src={`${DEMO_PHOTOS_PATH}/intro.png`}
+          alt={`${familia.join(" ")}: invitación a la chocolatada navideña`}
+          fill
+          sizes="(max-width: 430px) 100vw, 430px"
+          loading="eager"
+          fetchPriority="high"
+          draggable={false}
+          style={{ objectFit: "contain" }}
+        />
+
+        <button
+          type="button"
+          onClick={onOpen}
           style={{
-            margin: 0,
-            fontFamily: TITLE_FONT,
-            fontWeight: "normal",
-            fontSize: "clamp(58px, 18vw, 80px)",
-            lineHeight: 0.95,
-            color: GREEN,
-            textAlign: "center",
-            textShadow: TITLE_SHADOW,
+            position: "absolute",
+            top: "56%",
+            left: "50%",
+            transform: "translateX(-50%)",
+            maxWidth: "42cqw",
+            whiteSpace: "nowrap",
+            fontFamily: BUTTON_FONT,
+            fontSize: "4.6cqw",
+            letterSpacing: "0.04em",
+            lineHeight: 1.2,
+            color: CREAM,
+            background: GREEN_DARK,
+            border: 0,
+            borderRadius: "3.4cqw",
+            padding: "2.6cqw 4.5cqw",
+            cursor: "pointer",
+            boxShadow: "0 1.5cqw 4cqw rgba(27, 58, 43, 0.28)",
           }}
         >
-          <span style={{ display: "block" }}>{familia[0]}</span>
-          <span style={{ display: "block" }}>{familia[1]}</span>
-        </h1>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 22 }}>
-          <Snowflake size={26} color={GOLD} strokeWidth={1.8} aria-hidden="true" />
-          <button
-            type="button"
-            onClick={onOpen}
-            style={{
-              fontFamily: BUTTON_FONT,
-              fontSize: "clamp(17px, 4.8vw, 21px)",
-              letterSpacing: "0.04em",
-              color: CREAM,
-              background: GREEN_DARK,
-              border: 0,
-              borderRadius: 14,
-              padding: "12px 26px",
-              cursor: "pointer",
-              boxShadow: "0 6px 16px rgba(27, 58, 43, 0.28)",
-            }}
-          >
-            <span aria-hidden="true">
-              Abrir invitaci
-              <ConTilde vocal="o" />n
-            </span>
-            <span className="sr-only">Abrir invitación</span>
-          </button>
-        </div>
+          <span aria-hidden="true">
+            Abrir invitaci
+            <ConTilde vocal="o" />n
+          </span>
+          <span className="sr-only">Abrir invitación</span>
+        </button>
       </div>
     </section>
   );
