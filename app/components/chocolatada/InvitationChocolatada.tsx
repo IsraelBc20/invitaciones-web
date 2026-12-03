@@ -671,7 +671,8 @@ function ImportanteSection() {
       // Abajo a la izquierda va la luna navideña (3 dic 2026), no una flor.
       flores={["sup-der", { esquina: "inf-izq", file: "luna.png" }]}
       // Aire arriba y abajo para que la flor y la luna no tapen el texto.
-      padding="124px 18px 136px"
+      // Laterales de 14px para que las dos columnas de abajo quepan.
+      padding="124px 14px 136px"
     >
       <h2
         style={{
@@ -692,23 +693,30 @@ function ImportanteSection() {
         cambiar: nuestras ganas de seguir siendo familia.
       </p>
 
-      {/* Texto 2 a la izquierda del árbol; si no caben lado a lado (pantallas
-          angostas), el árbol baja debajo del texto. */}
+      {/* Dos columnas lado a lado (3 dic 2026, como el diseño): la cursiva en
+          una columna angosta a la izquierda y el árbol, más ancho, a la
+          derecha, alineados abajo. La cursiva tiene ancho fijo (34%, mín.
+          86px) y el árbol se lleva todo el resto, más 10px del padding derecho
+          de la tarjeta (marginRight negativo) para verse lo más grande posible.
+          86 + 8 de gap + 140 (base del árbol) caben desde ~357px de pantalla;
+          más angosto, el árbol baja debajo del texto. */}
       <div
         style={{
           display: "flex",
           flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 12,
-          marginTop: 24,
+          alignItems: "flex-end",
+          gap: 8,
+          marginTop: 22,
+          marginRight: -10,
         }}
       >
         <p
           style={{
             ...texto,
-            flex: "1 1 120px",
-            fontSize: "clamp(15px, 4.1vw, 18px)",
+            flex: "0 0 max(86px, 34%)",
+            minWidth: 0,
+            fontSize: "clamp(14px, 3.7vw, 16px)",
+            lineHeight: 1.4,
             fontStyle: "italic",
             textAlign: "left",
           }}
@@ -716,7 +724,7 @@ function ImportanteSection() {
           Esto se trata de volvernos a escucharnos reír, darnos ese abrazo que quedó pendiente y recordar que, pase lo
           que pase, nos tenemos los unos a los otros...
         </p>
-        <div style={{ flex: "1 1 150px", maxWidth: 220 }}>
+        <div style={{ flex: "1 1 140px", minWidth: 0 }}>
           <ArbolImg />
         </div>
       </div>
