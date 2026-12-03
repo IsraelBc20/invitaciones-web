@@ -283,10 +283,16 @@ type Esquina = "sup-izq" | "sup-der" | "inf-izq";
 
 // Flor de pascua en una esquina del marco crema, asomando sobre su borde
 // (hacia la franja verde). flor-izquierda.png / flor-derecha.png (~1080x915).
-const FLOR_SIZE = "clamp(110px, 34%, 150px)";
+// Decoraciones grandes de las esquinas (3 dic 2026: antes 110-150px).
+const FLOR_SIZE = "clamp(150px, 50%, 200px)";
 
-function Flor({ esquina, size = FLOR_SIZE }: { esquina: Esquina; size?: string }) {
-  const file = esquina === "sup-der" ? "flor-derecha.png" : "flor-izquierda.png";
+/** Esquina sola (flor por defecto) o una imagen propia, como luna.png. */
+type Deco = Esquina | { esquina: Esquina; file: string };
+
+function Flor({ deco, size = FLOR_SIZE }: { deco: Deco; size?: string }) {
+  const esquina = typeof deco === "string" ? deco : deco.esquina;
+  const file =
+    typeof deco !== "string" ? deco.file : esquina === "sup-der" ? "flor-derecha.png" : "flor-izquierda.png";
   const o = -16; // cuánto asoman sobre la franja verde
   const pos: React.CSSProperties =
     esquina === "sup-izq"
@@ -334,7 +340,7 @@ function Marco({
   children,
 }: {
   label: string;
-  flores: Esquina[];
+  flores: Deco[];
   florSize?: string;
   fullHeight?: boolean;
   padding: string;
@@ -386,8 +392,8 @@ function Marco({
             pointerEvents: "none",
           }}
         />
-        {flores.map((e) => (
-          <Flor key={e} esquina={e} size={florSize} />
+        {flores.map((d) => (
+          <Flor key={typeof d === "string" ? d : d.esquina} deco={d} size={florSize} />
         ))}
         <div style={{ position: "relative", zIndex: 1 }}>{children}</div>
       </div>
@@ -485,9 +491,9 @@ function Onda({ lado }: { lado: "izq" | "der" }) {
   );
 }
 
-function Vinilo() {
+function Vinilo({ size }: { size: number }) {
   return (
-    <svg className="choco-disc" width="64" height="64" viewBox="0 0 78 78" aria-hidden="true">
+    <svg className="choco-disc" width={size} height={size} viewBox="0 0 78 78" aria-hidden="true" style={{ display: "block" }}>
       <circle cx="39" cy="39" r="38" fill="#141414" />
       {[33, 28, 23].map((r) => (
         <circle key={r} cx="39" cy="39" r={r} fill="none" stroke="#2c2c2c" strokeWidth="1" />
@@ -501,10 +507,16 @@ function Vinilo() {
   );
 }
 
-// Del borde superior del botón al centro de la banda roja: padding del botón
-// (6) + mitad de la banda (vinilo de 64 + 6 arriba y abajo = 76 / 2). Es lo que
-// sube el reproductor para quedar a caballo del borde inferior del marco.
-const REPRODUCTOR_SOLAPE = 6 + 38;
+// El disco es más alto que la banda roja y la desborda por arriba y por abajo
+// (3 dic 2026). El botón deja arriba el lugar de lo que sobresale, para que
+// todo el disco sea clickeable.
+const BANDA_ALTO = 50;
+const DISCO = 92;
+const DISCO_SOBRA = (DISCO - BANDA_ALTO) / 2; // lo que asoma arriba y abajo
+const BOTON_PAD = 6;
+// Del borde superior del botón al centro de la banda roja. Es lo que sube el
+// reproductor para quedar a caballo del borde inferior del marco.
+const REPRODUCTOR_SOLAPE = BOTON_PAD + DISCO_SOBRA + BANDA_ALTO / 2;
 
 function Reproductor() {
   const disponible = useFileAvailable(MUSIC_SRC);
@@ -523,9 +535,10 @@ function Reproductor() {
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        gap: 10,
+        // Separa el texto de la parte del disco que asoma bajo la banda.
+        gap: DISCO_SOBRA + 10,
         margin: 0,
-        padding: 6,
+        padding: `${BOTON_PAD + DISCO_SOBRA}px ${BOTON_PAD}px ${BOTON_PAD}px`,
         background: "transparent",
         border: 0,
         cursor: disponible ? "pointer" : "default",
@@ -538,14 +551,28 @@ function Reproductor() {
           display: "flex",
           alignItems: "center",
           gap: 8,
-          padding: "6px 14px",
+          height: BANDA_ALTO,
+          padding: "0 14px",
           background: RED,
           borderRadius: 999,
           boxShadow: "0 6px 14px rgba(0, 0, 0, 0.3)",
         }}
       >
         <Onda lado="izq" />
-        <Vinilo />
+        {/* El disco ocupa en la fila solo el alto de la banda y se dibuja
+            centrado, desbordándola por arriba y por abajo. */}
+        <span style={{ position: "relative", width: DISCO, height: BANDA_ALTO, flexShrink: 0 }}>
+          <span
+            style={{
+              position: "absolute",
+              left: 0,
+              top: -DISCO_SOBRA,
+              filter: "drop-shadow(0 4px 6px rgba(0,0,0,0.35))",
+            }}
+          >
+            <Vinilo size={DISCO} />
+          </span>
+        </span>
         <Onda lado="der" />
       </span>
       {/* Debajo del vinilo, ya sobre la franja verde */}
@@ -568,8 +595,6 @@ function InvitacionSection({ familia }: { familia: [string, string] }) {
     <Marco
       label={`Invitación de la ${familia.join(" ")}`}
       flores={["sup-izq", "sup-der"]}
-      // Flores más grandes que en la sección 3 (3 dic 2026, según el diseño).
-      florSize="clamp(150px, 50%, 200px)"
       fullHeight
       // Arriba: aire para que las flores no tapen "Querida Familia". Abajo:
       // espacio para la mitad del vinilo que monta sobre el borde.
@@ -641,7 +666,13 @@ function ImportanteSection() {
     lineHeight: 1.45,
   };
   return (
-    <Marco label="Lo más importante es estar juntos" flores={["sup-der", "inf-izq"]} padding="104px 18px 100px">
+    <Marco
+      label="Lo más importante es estar juntos"
+      // Abajo a la izquierda va la luna navideña (3 dic 2026), no una flor.
+      flores={["sup-der", { esquina: "inf-izq", file: "luna.png" }]}
+      // Aire arriba y abajo para que la flor y la luna no tapen el texto.
+      padding="124px 18px 136px"
+    >
       <h2
         style={{
           margin: 0,
