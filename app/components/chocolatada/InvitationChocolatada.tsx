@@ -22,6 +22,14 @@ const RED = "#C62828";
 const GOLD = "#C9A04C";
 // Crema del marco: el mismo de fondo2.png, para que no se note dónde termina.
 const FRAME = "#FFF5EA";
+// Franja verde alrededor del marco crema (secciones 2 y 3; 3 dic 2026).
+const FRAME_GREEN = "#163E33";
+// Paspartú verde, parejo en los cuatro lados (3 dic 2026: antes 32-40px).
+const FRAME_PAD = "clamp(46px, 13vw, 58px)";
+// Título "Chocolatada Familiar" de la sección 2: relleno verde y contorno
+// desplazado rojo-marrón, colores exactos del diseño original.
+const CHOCO_GREEN = "#2C891A";
+const CHOCO_EDGE = "#9A350F";
 
 const TITLE_FONT = '"ClickerScript", cursive';
 const BUTTON_FONT = '"Lathusca", "ClickerScript", serif';
@@ -31,6 +39,7 @@ const SERIF_FONT = '"Cormorant Garamond", Georgia, serif';
 // Doble trazo verde-rojo de los títulos: la sombra roja desplazada asoma abajo
 // a la derecha y un filo fino arriba a la izquierda.
 const TITLE_SHADOW = `3px 3px 0 ${RED}, 2px 2px 0 ${RED}, -1px -1px 0 ${RED}`;
+const CHOCO_TITLE_SHADOW = `3px 3px 0 ${CHOCO_EDGE}, 2px 2px 0 ${CHOCO_EDGE}, -1px -1px 0 ${CHOCO_EDGE}`;
 
 // Aire entre la guirnalda y el título de la portada (2 dic 2026: estaba
 // pegado). La señora resta este mismo valor de su alto máximo.
@@ -274,14 +283,17 @@ type Esquina = "sup-izq" | "sup-der" | "inf-izq";
 
 // Flor de pascua en una esquina del marco crema, asomando sobre su borde
 // (hacia la franja verde). flor-izquierda.png / flor-derecha.png (~1080x915).
-function Flor({ esquina }: { esquina: Esquina }) {
+const FLOR_SIZE = "clamp(110px, 34%, 150px)";
+
+function Flor({ esquina, size = FLOR_SIZE }: { esquina: Esquina; size?: string }) {
   const file = esquina === "sup-der" ? "flor-derecha.png" : "flor-izquierda.png";
+  const o = -16; // cuánto asoman sobre la franja verde
   const pos: React.CSSProperties =
     esquina === "sup-izq"
-      ? { top: -12, left: -12 }
+      ? { top: o, left: o }
       : esquina === "sup-der"
-        ? { top: -12, right: -12 }
-        : { bottom: -12, left: -12 };
+        ? { top: o, right: o }
+        : { bottom: o, left: o };
   return (
     <img
       src={`${DEMO_PHOTOS_PATH}/${file}`}
@@ -291,7 +303,7 @@ function Flor({ esquina }: { esquina: Esquina }) {
       style={{
         position: "absolute",
         ...pos,
-        width: "clamp(110px, 34%, 150px)",
+        width: size,
         height: "auto",
         zIndex: 2,
         pointerEvents: "none",
@@ -302,33 +314,43 @@ function Flor({ esquina }: { esquina: Esquina }) {
 }
 
 /**
- * Franja verde #1B3A2B con la tarjeta crema adentro (fondo2.png, que ya trae
- * los copos, sobre el crema de respaldo) y un filete rojo fino. Las flores se
- * salen del borde de la tarjeta, así que la tarjeta no recorta: recorta la
+ * Franja verde FRAME_GREEN con la tarjeta crema adentro (fondo2.png, que ya
+ * trae los copos, sobre el crema de respaldo) y un filete rojo fino. Las flores
+ * se salen del borde de la tarjeta, así que la tarjeta no recorta: recorta la
  * sección, para que nunca haya scroll horizontal.
+ *
+ * `pie` va montado sobre el borde inferior de la tarjeta: sube `pieSolape`
+ * para quedar mitad sobre el crema y mitad sobre el verde (el vinilo de la
+ * sección 2).
  */
 function Marco({
   label,
   flores,
+  florSize,
   fullHeight = false,
   padding,
+  pie,
+  pieSolape = 0,
   children,
 }: {
   label: string;
   flores: Esquina[];
+  florSize?: string;
   fullHeight?: boolean;
   padding: string;
+  pie?: React.ReactNode;
+  pieSolape?: number;
   children: React.ReactNode;
 }) {
   return (
     <section
       aria-label={label}
       style={{
-        background: GREEN_DARK,
-        // Paspartú verde parejo en los cuatro lados.
-        padding: "clamp(32px, 9vw, 40px)",
+        background: FRAME_GREEN,
+        padding: FRAME_PAD,
         minHeight: fullHeight ? "100svh" : undefined,
         display: "flex",
+        flexDirection: "column",
         overflow: "hidden",
       }}
     >
@@ -365,10 +387,15 @@ function Marco({
           }}
         />
         {flores.map((e) => (
-          <Flor key={e} esquina={e} />
+          <Flor key={e} esquina={e} size={florSize} />
         ))}
         <div style={{ position: "relative", zIndex: 1 }}>{children}</div>
       </div>
+      {pie && (
+        <div style={{ position: "relative", zIndex: 3, marginTop: -pieSolape, display: "flex", justifyContent: "center" }}>
+          {pie}
+        </div>
+      )}
     </section>
   );
 }
@@ -474,6 +501,11 @@ function Vinilo() {
   );
 }
 
+// Del borde superior del botón al centro de la banda roja: padding del botón
+// (6) + mitad de la banda (vinilo de 64 + 6 arriba y abajo = 76 / 2). Es lo que
+// sube el reproductor para quedar a caballo del borde inferior del marco.
+const REPRODUCTOR_SOLAPE = 6 + 38;
+
 function Reproductor() {
   const disponible = useFileAvailable(MUSIC_SRC);
   const { playing, toggle } = useMusic(MUSIC_SRC, DESIGN_ID);
@@ -491,8 +523,8 @@ function Reproductor() {
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        gap: 8,
-        margin: "26px auto 0",
+        gap: 10,
+        margin: 0,
         padding: 6,
         background: "transparent",
         border: 0,
@@ -509,14 +541,15 @@ function Reproductor() {
           padding: "6px 14px",
           background: RED,
           borderRadius: 999,
-          boxShadow: "0 6px 14px rgba(198, 40, 40, 0.28)",
+          boxShadow: "0 6px 14px rgba(0, 0, 0, 0.3)",
         }}
       >
         <Onda lado="izq" />
         <Vinilo />
         <Onda lado="der" />
       </span>
-      <span style={{ fontFamily: SERIF_FONT, fontSize: 14, fontWeight: 600, color: GREEN, letterSpacing: "0.04em" }}>
+      {/* Debajo del vinilo, ya sobre la franja verde */}
+      <span style={{ fontFamily: SERIF_FONT, fontSize: 14, fontWeight: 600, color: FRAME, letterSpacing: "0.04em" }}>
         {playing ? "Toca para pausar" : "Toca para reproducir"}
       </span>
     </button>
@@ -532,7 +565,18 @@ function InvitacionSection({ familia }: { familia: [string, string] }) {
   };
 
   return (
-    <Marco label={`Invitación de la ${familia.join(" ")}`} flores={["sup-izq", "sup-der"]} fullHeight padding="104px 16px 40px">
+    <Marco
+      label={`Invitación de la ${familia.join(" ")}`}
+      flores={["sup-izq", "sup-der"]}
+      // Flores más grandes que en la sección 3 (3 dic 2026, según el diseño).
+      florSize="clamp(150px, 50%, 200px)"
+      fullHeight
+      // Arriba: aire para que las flores no tapen "Querida Familia". Abajo:
+      // espacio para la mitad del vinilo que monta sobre el borde.
+      padding={`128px 16px ${REPRODUCTOR_SOLAPE + 22}px`}
+      pie={<Reproductor />}
+      pieSolape={REPRODUCTOR_SOLAPE}
+    >
       <style>{CHOCO_CSS}</style>
         <p style={{ ...fechaStyle, fontSize: "clamp(28px, 8.4vw, 36px)", whiteSpace: "nowrap" }}>Querida Familia</p>
         <p
@@ -558,8 +602,8 @@ function InvitacionSection({ familia }: { familia: [string, string] }) {
             fontWeight: "normal",
             fontSize: "clamp(46px, 14.5vw, 66px)",
             lineHeight: 0.95,
-            color: GREEN,
-            textShadow: TITLE_SHADOW,
+            color: CHOCO_GREEN,
+            textShadow: CHOCO_TITLE_SHADOW,
           }}
         >
           <span style={{ display: "block" }}>Chocolatada</span>
@@ -583,8 +627,6 @@ function InvitacionSection({ familia }: { familia: [string, string] }) {
             <p style={{ ...fechaStyle, fontSize: 36, marginTop: 4 }}>a.m</p>
           </div>
         </div>
-
-        <Reproductor />
     </Marco>
   );
 }
