@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useMusic } from "@/app/components/shared/useMusic";
-import { ChevronLeft, ChevronRight, Snowflake, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Snowflake, X, ZoomIn } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
 import { venueFor, VENUE_FAM_BARRIENTOS } from "@/lib/venue";
 
@@ -286,9 +286,31 @@ const CHOCO_CSS = `
   transform: translate(-50%, -50%);
 }
 .choco-estrella.grande::after { transform: translate(-50%, -50%) rotate(90deg); }
+/* Pista "tócame" de la primera postal (4 dic 2026): latido suave y una onda
+   alrededor de la lupa. Pausada salvo con la clase en-vista. */
+@keyframes choco-latido {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+@keyframes choco-onda {
+  0% { transform: scale(1); opacity: 0.6; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.choco-pista { animation: choco-latido 2.4s ease-in-out infinite; animation-play-state: paused; transform-origin: 50% 50%; }
+.choco-pista-icono::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 245, 234, 0.9);
+  animation: choco-onda 2.4s ease-out infinite;
+  animation-play-state: paused;
+}
+.choco-pista.en-vista, .choco-pista.en-vista .choco-pista-icono::after { animation-play-state: running; }
 @media (prefers-reduced-motion: reduce) {
   .choco-disc, .choco-playing .choco-wave rect { animation: none; }
   .choco-estrella { animation: none; opacity: 0.75; }
+  .choco-pista, .choco-pista-icono::after { animation: none; }
 }
 `;
 
@@ -556,7 +578,12 @@ const HUECO = { x: 8, y: 10.2 };
 // La tira, más angosta que el sobre para que parezca que está adentro.
 const TIRA_W = SOBRE_W * 0.72;
 const POSTAL_H = TIRA_W * MARCO_RATIO;
-const POSTAL_GAP = 8;
+// Negativo (4 dic 2026): las postales se montan 20 unidades una sobre otra,
+// como sellos apilados, para que la tira sea más corta y el sobre pueda ser
+// más ancho sin que el conjunto deje de caber en una pantalla mientras está
+// fijo. El solape cae sobre el borde crema del marco (10,2% de alto, ~19
+// unidades): de la foto de abajo se tapa como mucho 1 unidad.
+const POSTAL_GAP = -20;
 const TIRA_H = POSTALES.length * POSTAL_H + (POSTALES.length - 1) * POSTAL_GAP;
 // Dónde queda el borde de ARRIBA de la tira (coordenadas del sobre):
 // - al inicio asoma apenas por la V de la boca;
@@ -583,7 +610,10 @@ const u = (px: number) => `${((px / SOBRE_W) * 100).toFixed(4)}cqw`;
 const TRAMO_SCROLL = "70svh";
 // Lo que ocupa el título arriba del escenario; el escenario se achica para
 // que título + escenario quepan en una pantalla mientras está fijo.
-const TITULO_ALTO = "96px";
+const TITULO_ALTO = "72px";
+// Ancho del sobre: el 84% de la pantalla (un poco menos que la tarjeta de la
+// fecha, que va al 89%), salvo que el alto de la pantalla no dé para tanto.
+const SOBRE_ANCHO = "84vw";
 
 /** transform de la tira para un progreso p (0 = adentro, 1 = afuera). */
 const transformTira = (p: number) =>
@@ -688,6 +718,7 @@ function Postal({
   numero,
   marcoOk,
   fotoOk,
+  pista = false,
   onAbrir,
 }: {
   marco: string;
@@ -695,8 +726,23 @@ function Postal({
   numero: number;
   marcoOk: boolean | null;
   fotoOk: boolean | null;
+  /** Pista de "tócame" (solo la primera postal): latido suave + lupa. */
+  pista?: boolean;
   onAbrir: () => void;
 }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  // La pista solo corre mientras la postal se ve (al bajar y al subir): el
+  // IntersectionObserver pone o saca la clase en-vista, que pausa o arranca
+  // la animación. Tiene en cuenta el recorte de la ventana del sobre.
+  useEffect(() => {
+    const el = ref.current;
+    if (!pista || !el) return;
+    const io = new IntersectionObserver(([e]) => el.classList.toggle("en-vista", e.isIntersecting), {
+      threshold: 0.35,
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [pista, fotoOk]);
   const hueco: React.CSSProperties = {
     position: "absolute",
     left: `${HUECO.x}%`,
@@ -738,6 +784,29 @@ function Postal({
           Foto de ejemplo
         </span>
       ) : null}
+      {pista && fotoOk && (
+        // Lupa en la esquina de la foto, con una onda que se expande.
+        <span
+          aria-hidden="true"
+          className="choco-pista-icono"
+          style={{
+            position: "absolute",
+            right: `${HUECO.x + 2.5}%`,
+            bottom: `${HUECO.y + 3}%`,
+            width: "8.5cqw",
+            height: "8.5cqw",
+            borderRadius: "50%",
+            background: "rgba(255, 245, 234, 0.92)",
+            color: SECTION_GREEN,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            boxShadow: "0 0.6cqw 1.6cqw rgba(0,0,0,0.25)",
+          }}
+        >
+          <ZoomIn size="60%" strokeWidth={2.2} />
+        </span>
+      )}
     </>
   );
   const caja: React.CSSProperties = {
@@ -751,7 +820,14 @@ function Postal({
   };
   // Solo las postales con foto real se amplían.
   return fotoOk ? (
-    <button type="button" onClick={onAbrir} aria-label={`Ampliar foto ${numero}`} style={{ ...caja, cursor: "zoom-in" }}>
+    <button
+      ref={ref}
+      type="button"
+      onClick={onAbrir}
+      aria-label={`Ampliar foto ${numero}`}
+      className={pista ? "choco-pista" : undefined}
+      style={{ ...caja, cursor: "zoom-in" }}
+    >
       {contenido}
     </button>
   ) : (
@@ -987,7 +1063,7 @@ function Seccion4({ photosPath }: { photosPath: string }) {
       <div
         style={{
           position: "relative",
-          width: `min(100%, 360px, calc((100svh - ${TITULO_ALTO}) * ${SOBRE_W} / ${ESCENARIO_H}))`,
+          width: `min(100%, ${SOBRE_ANCHO}, 380px, calc((100svh - ${TITULO_ALTO}) * ${SOBRE_W} / ${ESCENARIO_H}))`,
           margin: "0 auto",
           containerType: "inline-size",
           // El alto NO puede ir en cqw: en su propio estilo el escenario no es
@@ -1029,7 +1105,6 @@ function Seccion4({ photosPath }: { photosPath: string }) {
               width: u(TIRA_W),
               display: "flex",
               flexDirection: "column",
-              gap: u(POSTAL_GAP),
               // Arranca adentro (p = 0); useProgresoTira lo actualiza con el
               // scroll escribiendo el transform directo en el DOM.
               transform: transformTira(0),
@@ -1038,15 +1113,17 @@ function Seccion4({ photosPath }: { photosPath: string }) {
             }}
           >
             {fotos.map((foto, k) => (
-              <Postal
-                key={foto}
-                marco={marco}
-                foto={foto}
-                numero={k + 1}
-                marcoOk={disponible(marco)}
-                fotoOk={disponible(foto)}
-                onAbrir={() => setVisor(fotosOk.indexOf(foto))}
-              />
+              <div key={foto} style={{ marginTop: k ? u(POSTAL_GAP) : 0 }}>
+                <Postal
+                  marco={marco}
+                  foto={foto}
+                  numero={k + 1}
+                  marcoOk={disponible(marco)}
+                  fotoOk={disponible(foto)}
+                  pista={k === 0}
+                  onAbrir={() => setVisor(fotosOk.indexOf(foto))}
+                />
+              </div>
             ))}
           </div>
         </div>
@@ -1123,13 +1200,14 @@ const PILDORA_CUERPO = PILDORA_ARRIBA + PILDORA_H * 0.17;
 // Perrito: 737x768, centrado entre las patitas (48,5% del ancho de la píldora).
 const PERRO_W = 86;
 const PERRO_H = PERRO_W * (768 / 737);
-const PERRO_CENTRO_X = (FECHA_W - PILDORA_W) / 2 + PILDORA_W * 0.485;
+// +4 unidades a la derecha (4 dic 2026, ajuste fino pedido por el usuario).
+const PERRO_CENTRO_X = (FECHA_W - PILDORA_W) / 2 + PILDORA_W * 0.485 + 4;
 // Empieza con su borde de arriba justo en el cuerpo de la píldora (no se ve
 // nada) y termina mostrando el 84% de arriba: la cabeza entera hasta la
 // barbilla (la barbilla está en el ~81-83% del PNG; abajo solo hay cuello).
 // 4 dic 2026: antes asomaba el 62% y quedaba cortado a la altura de la nariz.
 // Su borde de arriba queda en la ~372: ~15 unidades debajo del texto (357).
-const PERRO_VISIBLE = 0.84;
+const PERRO_VISIBLE = 0.89; // 4 dic 2026: antes 0,84, asoma un poco más
 const PERRO_TOP_INICIO = PILDORA_CUERPO;
 const PERRO_TOP_FINAL = PILDORA_CUERPO - PERRO_H * PERRO_VISIBLE;
 const PERRO_RECORRIDO = PERRO_TOP_INICIO - PERRO_TOP_FINAL;
