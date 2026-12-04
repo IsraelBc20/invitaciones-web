@@ -514,8 +514,9 @@ const SECCION_ANCHO = "92%";
 // de aparición se gastaba sin que nadie la viera. Las del demo tienen casi la
 // misma proporción; al cargar manda la real.
 const PROPORCION: Record<string, [number, number]> = {
-  "seccion-1.png": [1366, 1933],
-  "seccion-2.png": [1366, 2043],
+  // 4 dic 2026: imágenes nuevas de la familia (antes 1366x1933 y 1366x2043).
+  "seccion-1.png": [1366, 1928],
+  "seccion-2.png": [1080, 1600],
   "seccion-3.png": [1439, 1101],
   "final.png": [1366, 1128],
 };
@@ -576,10 +577,12 @@ function ImagenSeccion({
  */
 function Seccion1({
   photosPath,
+  hora,
   musicSrc,
   audioOk,
   onVisible,
 }: {
+  hora: string;
   photosPath: string;
   musicSrc: string;
   audioOk: boolean;
@@ -602,7 +605,7 @@ function Seccion1({
         <ImagenSeccion
           file="seccion-1.png"
           carpeta={photosPath}
-          alt="Querida Familia: con gran alegría los invitamos a nuestra Chocolatada Familiar, domingo 20 de diciembre a las 9:00 a.m."
+          alt={`Querida Familia: con gran alegría los invitamos a nuestra Chocolatada Familiar, domingo 20 de diciembre a las ${hora}`}
           eager
         />
       </div>
@@ -1348,20 +1351,24 @@ function Seccion4({ photosPath }: { photosPath: string }) {
 // La píldora y el perrito son del diseño: salen siempre de la carpeta del demo.
 //
 // Unidades: todas las medidas de abajo están en una caja de 385x533. El PNG
-// actual (3 dic 2026) mide 555x768, la misma proporción a 1,44x: dividir sus
-// filas por 1,44 para pasarlas a estas unidades. Medido sobre él: el título
-// termina en la 75, el texto va de la 171 a la 357, las rayas de abajo
-// empiezan en la ~516 y las de los costados ocupan ~16. Si se cambia el PNG,
-// volver a medir y revisar las constantes del contador y del botón.
+// actual (4 dic 2026) mide 1155x1600, la misma proporción a 3x: dividir sus
+// filas por 3 para pasarlas a estas unidades. Medido sobre él: el título
+// termina en la 74, el texto va de la 168 a la 400 (el anterior, 975x1351,
+// terminaba en la 357), las rayas de abajo empiezan en la 516 y las de los
+// costados ocupan ~16. Si se cambia el PNG, volver a medir y revisar las
+// constantes del contador y del botón.
 
 const FECHA_W = 385;
 const FECHA_H = 533;
 /** unidades de la caja (385 de ancho) → cqw de la caja de la sección. */
 const uf = (px: number) => `${((px / FECHA_W) * 100).toFixed(4)}cqw`;
 
-// Fecha del evento (la misma que muestra seccion-1.png: domingo 20 de
-// diciembre, 9:00 a.m. hora de Perú). Demo y Fam. Barrientos la comparten.
-const FECHA_EVENTO_ISO = "2026-12-20T09:00:00-05:00";
+// Fecha y hora del evento: la cuenta regresiva y el texto alternativo de la
+// sección 1 tienen que decir lo mismo que seccion-1.png. Cada invitación pasa
+// la suya (prop evento); la demo, cuya imagen dice 9:00, usa EVENTO_DEMO. Desde
+// el 4 dic 2026 la imagen de la Fam. Barrientos dice 10:00 (ver su page.tsx).
+export type EventoChocolatada = { iso: string; hora: string };
+const EVENTO_DEMO: EventoChocolatada = { iso: "2026-12-20T09:00:00-05:00", hora: "9:00 a.m." };
 
 // Confirmación por WhatsApp. Por ahora, en pruebas, el mismo número en la demo
 // y en el cliente. Sin emojis (regla del proyecto).
@@ -1369,13 +1376,19 @@ const WA_CONFIRMAR = "51993092110";
 const mensajeConfirmar = (familia: [string, string]) =>
   `¡Hola! Con mucha alegría confirmo mi asistencia a la Chocolatada Familiar de la ${familia.join(" ")} el domingo 20 de diciembre. ¡Allí estaremos para compartir un chocolate calientito, abrazos y mucho cariño en esta Navidad!`;
 
-// Zona libre para el botón: del final del texto (357) a las rayas (~516).
+// Zona libre para el botón: del final del texto (400) a las rayas (516).
 // Píldora: 1366x384; su cuerpo verde empieza al 17% de su alto (arriba van
-// las patitas). Al 50% del ancho, terminando 24 unidades antes de las rayas
-// (4 dic 2026; antes 62%, y antes 70% pegada al borde).
+// las patitas). Al 50% del ancho.
+// 4 dic 2026 (imagen nueva, con el texto 43 unidades más largo): la píldora
+// baja hasta quedar MONTADA sobre el borde a rayas (el centro de su cuerpo,
+// en la 518, sobre el comienzo de las rayas, y 7 unidades por fuera de la
+// tarjeta), como el vinilo sobre el borde de la sección 1. Antes terminaba en
+// la 492, dentro del crema: así la cabeza del perrito tapaba las dos últimas
+// líneas del texto nuevo, y para que entrara adentro había que achicar
+// píldora y perrito ~25% (el texto del botón quedaba en ~10px).
 const PILDORA_W = FECHA_W * 0.5;
 const PILDORA_H = PILDORA_W * (384 / 1366);
-const PILDORA_ABAJO = 492;
+const PILDORA_ABAJO = 540;
 const PILDORA_ARRIBA = PILDORA_ABAJO - PILDORA_H;
 const PILDORA_CUERPO = PILDORA_ARRIBA + PILDORA_H * 0.17;
 // Perrito: 737x768, centrado entre las patitas (48,5% del ancho de la píldora).
@@ -1387,7 +1400,7 @@ const PERRO_CENTRO_X = (FECHA_W - PILDORA_W) / 2 + PILDORA_W * 0.485 + 4;
 // nada) y termina mostrando el 84% de arriba: la cabeza entera hasta la
 // barbilla (la barbilla está en el ~81-83% del PNG; abajo solo hay cuello).
 // 4 dic 2026: antes asomaba el 62% y quedaba cortado a la altura de la nariz.
-// Su borde de arriba queda en la ~372: ~15 unidades debajo del texto (357).
+// Su borde de arriba queda en la ~416: 16 unidades debajo del texto (400).
 const PERRO_VISIBLE = 0.89; // 4 dic 2026: antes 0,84, asoma un poco más
 const PERRO_TOP_INICIO = PILDORA_CUERPO;
 const PERRO_TOP_FINAL = PILDORA_CUERPO - PERRO_H * PERRO_VISIBLE;
@@ -1478,8 +1491,8 @@ function useCuentaRegresiva(objetivoIso: string) {
   };
 }
 
-function Contador() {
-  const t = useCuentaRegresiva(FECHA_EVENTO_ISO);
+function Contador({ iso }: { iso: string }) {
+  const t = useCuentaRegresiva(iso);
   const dos = (n: number | undefined) => (n === undefined ? "--" : String(n).padStart(2, "0"));
   const partes: [string, string][] = [
     [dos(t?.dias), "Días"],
@@ -1503,13 +1516,13 @@ function Contador() {
           : "Cuenta regresiva"
       }
       style={{
-        // Todo el hueco entre el título (75) y el texto (171), con el
-        // contador centrado: deja ~16 unidades libres arriba y abajo.
+        // Todo el hueco entre el título (74) y el texto (168), con el
+        // contador centrado: deja ~15 unidades libres arriba y abajo.
         position: "absolute",
         left: "6%",
         right: "6%",
-        top: uf(75),
-        height: uf(171 - 75),
+        top: uf(74),
+        height: uf(168 - 74),
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -1575,7 +1588,15 @@ function FondoFechaGenerico() {
   );
 }
 
-function SeccionFecha({ photosPath, familia }: { photosPath: string; familia: [string, string] }) {
+function SeccionFecha({
+  photosPath,
+  familia,
+  eventoIso,
+}: {
+  photosPath: string;
+  familia: [string, string];
+  eventoIso: string;
+}) {
   const fondo = `${photosPath}/seccion-4.png`;
   const disponible = useImagenesDisponibles([fondo]);
   const fondoOk = disponible(fondo);
@@ -1616,7 +1637,7 @@ function SeccionFecha({ photosPath, familia }: { photosPath: string; familia: [s
           <FondoFechaGenerico />
         ) : null}
 
-        <Contador />
+        <Contador iso={eventoIso} />
 
         {/* Perrito: detrás de la píldora, dentro de una ventana que lo recorta
             por abajo. Decorativo: no recibe toques. */}
@@ -1853,7 +1874,7 @@ function crearCielo(semilla: number, aspecto: number, tapado?: Zona): Grupo[] {
 // los altos de las secciones, volver a medir.
 const CIELOS = {
   invitacion: crearCielo(11, 1.58, [0.156, 0.843, 0.12, 1.27]),
-  importante: crearCielo(22, 1.38, [0.152, 0.867, 0.09, 1.27]),
+  importante: crearCielo(22, 1.36, [0.152, 0.867, 0.09, 1.27]),
   ubicacion: crearCielo(33, 0.9, [0.16, 0.84, 0.24, 0.74]),
   sobre: crearCielo(44, 2.2),
   fecha: crearCielo(55, 1.43, [0.085, 0.915, 0.13, 1.3]),
@@ -2024,6 +2045,7 @@ export default function InvitationChocolatada({
   familia = ["Fam.", "Barrientos"],
   photosPath = DEMO_PHOTOS_PATH,
   musicSrc = MUSIC_SRC,
+  evento = EVENTO_DEMO,
 }: {
   demo?: boolean;
   /**
@@ -2041,6 +2063,8 @@ export default function InvitationChocolatada({
   photosPath?: string;
   /** Título de la portada en dos líneas. */
   familia?: [string, string];
+  /** Fecha y hora del evento, las mismas que dice seccion-1.png. */
+  evento?: EventoChocolatada;
 }) {
   const [opened, setOpened] = useState(false);
   // La invitación se monta detrás de la portada ya desvanecida (ver abrir);
@@ -2170,11 +2194,11 @@ export default function InvitationChocolatada({
       {montada && (
         <>
           <EstrellaDefs />
-          <Seccion1 photosPath={photosPath} musicSrc={musicSrc} audioOk={audioOk} onVisible={alVerSeccion1} />
+          <Seccion1 photosPath={photosPath} hora={evento.hora} musicSrc={musicSrc} audioOk={audioOk} onVisible={alVerSeccion1} />
           <Seccion2 photosPath={photosPath} />
           <Seccion3 demo={demo} photosPath={photosPath} />
           <Seccion4 photosPath={photosPath} />
-          <SeccionFecha photosPath={photosPath} familia={familia} />
+          <SeccionFecha photosPath={photosPath} familia={familia} eventoIso={evento.iso} />
           <SeccionFinal />
           {audioOk && <ViniloFlotante src={musicSrc} visible={!seccion1Visible} />}
         </>
