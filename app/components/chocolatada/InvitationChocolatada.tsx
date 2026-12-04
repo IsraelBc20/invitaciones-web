@@ -27,6 +27,8 @@ const FRAME = "#FFF5EA";
 // Verde detrás de las imágenes de sección: asoma por los bordes transparentes
 // de seccion-1.png y seccion-2.png.
 const SECTION_GREEN = "#163E33";
+// Estrellas que titilan sobre el fondo verde.
+const AMBAR = "#E0A64C";
 // Franja verde entre una sección de imagen y la siguiente (3 dic 2026: criterio
 // para todas las secciones de imagen desde la 3 en adelante).
 const SECTION_GAP = "clamp(32px, 10vw, 48px)";
@@ -259,8 +261,34 @@ const CHOCO_CSS = `
 .choco-playing .choco-disc { animation-play-state: running; }
 .choco-playing .choco-wave rect { animation: choco-wave 0.9s ease-in-out infinite; }
 .choco-player:focus-visible { outline: 2px solid ${RED}; outline-offset: 4px; border-radius: 12px; }
+/* Cielo estrellado del fondo verde (3 dic 2026): ver Estrellas. */
+@keyframes choco-titilar {
+  0%, 100% { opacity: 0.2; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1); }
+}
+.choco-estrella {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, #FFE9B8 0 18%, ${AMBAR} 32%, rgba(224, 166, 76, 0.35) 52%, rgba(224, 166, 76, 0) 72%);
+  animation: choco-titilar var(--dur) ease-in-out var(--delay) infinite;
+}
+/* Las más grandes llevan además un destello en cruz. */
+.choco-estrella.grande::before,
+.choco-estrella.grande::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 230%;
+  height: 12%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(224, 166, 76, 0), ${AMBAR}, rgba(224, 166, 76, 0));
+  transform: translate(-50%, -50%);
+}
+.choco-estrella.grande::after { transform: translate(-50%, -50%) rotate(90deg); }
 @media (prefers-reduced-motion: reduce) {
   .choco-disc, .choco-playing .choco-wave rect { animation: none; }
+  .choco-estrella { animation: none; opacity: 0.75; }
 }
 `;
 
@@ -406,7 +434,7 @@ function ImagenSeccion({ file, alt, eager = false }: { file: string; alt: string
  */
 function Seccion1() {
   return (
-    <section aria-label="Invitación a la Chocolatada Familiar" style={{ background: SECTION_GREEN, paddingBottom: 28 }}>
+    <section aria-label="Invitación a la Chocolatada Familiar" style={{ position: "relative", paddingBottom: 28 }}>
       <style>{CHOCO_CSS}</style>
       <ImagenSeccion
         file="seccion-1.png"
@@ -430,7 +458,7 @@ function Seccion1() {
 
 function Seccion2() {
   return (
-    <section aria-label="Lo más importante es estar juntos" style={{ background: SECTION_GREEN }}>
+    <section aria-label="Lo más importante es estar juntos" style={{ position: "relative" }}>
       <ImagenSeccion
         file="seccion-2.png"
         alt="Lo más importante es estar juntos. Los meses pasan volando y la rutina muchas veces nos mantiene ocupados, pero hay algo que nunca debe cambiar: nuestras ganas de seguir siendo familia. Esto se trata de volver a escucharnos reír, darnos ese abrazo que quedó pendiente y recordar que, pase lo que pase, nos tenemos los unos a los otros."
@@ -468,7 +496,7 @@ function Seccion3({ demo }: { demo: boolean }) {
     whiteSpace: "nowrap",
   };
   return (
-    <section aria-label="Ubicación" style={{ background: SECTION_GREEN, padding: `${SECTION_GAP} 0` }}>
+    <section aria-label="Ubicación" style={{ position: "relative", padding: `${SECTION_GAP} 0` }}>
       <div style={{ position: "relative", containerType: "inline-size" }}>
         <ImagenSeccion file="seccion-3.png" alt="La chocolatada será en Av. Las Palmeras 156" />
         <div
@@ -922,7 +950,7 @@ function Seccion4({ photosPath }: { photosPath: string }) {
       aria-label="Nuestros recuerdos"
       // Alto = una pantalla (el bloque fijo) + el tramo de scroll en el que
       // suben las postales.
-      style={{ background: SECTION_GREEN, height: `calc(100svh + ${TRAMO_SCROLL})` }}
+      style={{ position: "relative", height: `calc(100svh + ${TRAMO_SCROLL})` }}
     >
       {/* Bloque fijo mientras dura el tramo: título + escenario, centrados en
           la pantalla. (Verificado: el sticky funciona aunque globals.css
@@ -1300,7 +1328,7 @@ function SeccionFecha({ photosPath, familia }: { photosPath: string; familia: [s
   const waLink = `https://wa.me/${WA_CONFIRMAR}?text=${encodeURIComponent(mensajeConfirmar(familia))}`;
 
   return (
-    <section aria-label="La fecha se acerca" style={{ background: SECTION_GREEN, padding: `${SECTION_GAP} 0` }}>
+    <section aria-label="La fecha se acerca" style={{ position: "relative", padding: `${SECTION_GAP} 0` }}>
       <div
         style={{
           position: "relative",
@@ -1411,6 +1439,82 @@ function SeccionFecha({ photosPath, familia }: { photosPath: string; familia: [s
   );
 }
 
+// ─── Sección final (3 dic 2026) ──────────────────────────────────────────────
+// final.png (1366x1128: "Felices Fiestas" en crema con sombra, fondo
+// transparente) a ancho completo, sola. Es del diseño: carpeta del demo.
+
+function SeccionFinal() {
+  return (
+    <section aria-label="Felices Fiestas" style={{ position: "relative", padding: `${SECTION_GAP} 0` }}>
+      <ImagenSeccion file="final.png" alt="Felices Fiestas" />
+    </section>
+  );
+}
+
+// ─── Estrellas del fondo (3 dic 2026) ────────────────────────────────────────
+// Capa absoluta detrás de todas las secciones (que no tienen fondo propio: el
+// verde lo pone el contenedor), así las estrellas solo se ven donde se ve el
+// verde. CSS puro: cada estrella titila con opacity + scale (compositor), con
+// su propia duración y retardo (variables --dur / --delay). Posiciones fijas
+// salidas de un PRNG con semilla: con Math.random() el HTML del servidor no
+// coincidiría con el del navegador.
+
+const ESTRELLAS_CANTIDAD = 100;
+
+function prng(semilla: number) {
+  let a = semilla >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const ESTRELLAS = (() => {
+  const r = prng(20261220);
+  return Array.from({ length: ESTRELLAS_CANTIDAD }, (_, i) => {
+    const grande = r() < 0.25;
+    return {
+      // Repartidas a lo alto en franjas parejas (con algo de azar dentro de
+      // cada franja) para que no se amontonen.
+      top: ((i + r()) / ESTRELLAS_CANTIDAD) * 100,
+      left: 2 + r() * 96,
+      size: grande ? 9 + r() * 5 : 4 + r() * 4,
+      grande,
+      dur: 2.2 + r() * 3,
+      delay: -r() * 5,
+    };
+  });
+})();
+
+function Estrellas() {
+  return (
+    <div
+      aria-hidden="true"
+      style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", zIndex: 0 }}
+    >
+      {ESTRELLAS.map((e, i) => (
+        <span
+          key={i}
+          className={e.grande ? "choco-estrella grande" : "choco-estrella"}
+          style={
+            {
+              top: `${e.top.toFixed(2)}%`,
+              left: `${e.left.toFixed(2)}%`,
+              width: `${e.size.toFixed(1)}px`,
+              height: `${e.size.toFixed(1)}px`,
+              "--dur": `${e.dur.toFixed(2)}s`,
+              "--delay": `${e.delay.toFixed(2)}s`,
+            } as React.CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
 // ─── Componente principal ────────────────────────────────────────────────────
 
 export default function InvitationChocolatada({
@@ -1460,15 +1564,25 @@ export default function InvitationChocolatada({
   }, [opened]);
 
   return (
-    <div style={{ width: "100%", maxWidth: 430, margin: "0 auto", background: opened ? SECTION_GREEN : CREAM }}>
+    <div
+      style={{
+        position: "relative",
+        width: "100%",
+        maxWidth: 430,
+        margin: "0 auto",
+        background: opened ? SECTION_GREEN : CREAM,
+      }}
+    >
       {demo && <DemoBanner />}
       {opened ? (
         <>
+          <Estrellas />
           <Seccion1 />
           <Seccion2 />
           <Seccion3 demo={demo} />
           <Seccion4 photosPath={photosPath} />
           <SeccionFecha photosPath={photosPath} familia={familia} />
+          <SeccionFinal />
         </>
       ) : (
         <Gate familia={familia} onOpen={() => setOpened(true)} />
