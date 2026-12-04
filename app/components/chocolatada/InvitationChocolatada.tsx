@@ -434,6 +434,10 @@ function Reproductor() {
 // se muestran a ancho completo, sin recortar. Los PNG son transparentes
 // alrededor del panel crema, así que detrás se ve el verde de la sección.
 
+// Ancho de las secciones 1, 2 y 3 (4 dic 2026; antes 100%): el mismo para las
+// tres, centradas, así a los costados se ve algo más del verde con estrellas.
+const SECCION_ANCHO = "92%";
+
 /** Imagen de sección a ancho completo, alto natural (nunca recorta). */
 function ImagenSeccion({ file, alt, eager = false }: { file: string; alt: string; eager?: boolean }) {
   return (
@@ -458,11 +462,13 @@ function Seccion1() {
   return (
     <section aria-label="Invitación a la Chocolatada Familiar" style={{ position: "relative", paddingBottom: 28 }}>
       <style>{CHOCO_CSS}</style>
-      <ImagenSeccion
-        file="seccion-1.png"
-        alt="Querida Familia: con gran alegría los invitamos a nuestra Chocolatada Familiar, domingo 20 de diciembre a las 9:00 a.m."
-        eager
-      />
+      <div style={{ width: SECCION_ANCHO, margin: "0 auto" }}>
+        <ImagenSeccion
+          file="seccion-1.png"
+          alt="Querida Familia: con gran alegría los invitamos a nuestra Chocolatada Familiar, domingo 20 de diciembre a las 9:00 a.m."
+          eager
+        />
+      </div>
       <div
         style={{
           position: "relative",
@@ -481,10 +487,12 @@ function Seccion1() {
 function Seccion2() {
   return (
     <section aria-label="Lo más importante es estar juntos" style={{ position: "relative" }}>
+      <div style={{ width: SECCION_ANCHO, margin: "0 auto" }}>
       <ImagenSeccion
         file="seccion-2.png"
         alt="Lo más importante es estar juntos. Los meses pasan volando y la rutina muchas veces nos mantiene ocupados, pero hay algo que nunca debe cambiar: nuestras ganas de seguir siendo familia. Esto se trata de volver a escucharnos reír, darnos ese abrazo que quedó pendiente y recordar que, pase lo que pase, nos tenemos los unos a los otros."
       />
+      </div>
     </section>
   );
 }
@@ -493,8 +501,11 @@ function Seccion2() {
  * Sección 3, ubicación: seccion-3.png (453x347) con dos botones encima, en el
  * hueco crema a la derecha de la señora. Posición y tamaños van en % / cqw del
  * ancho de la imagen (el wrapper es un contenedor de tamaño), así caen en el
- * mismo lugar relativo en cualquier ancho. Medidas sobre el PNG: el hueco va
- * de x≈265 a x≈400 y de y≈160 a y≈285. Si se cambia el PNG, volver a medir.
+ * mismo lugar relativo en cualquier ancho. Medido sobre el PNG (4 dic 2026):
+ * la zona crema va de x=54 a x=396 y de la fila 67 a la 319. Antes los botones
+ * llegaban a x=399 y pisaban el rojo del sello; ahora van de x≈258 a x≈385
+ * (11 unidades de crema a la derecha) y centrados en el hueco bajo el título,
+ * al lado de la señora. Si se cambia el PNG, volver a medir.
  *
  * Demo: la ubicación de demostración de siempre (venueFor). Cliente: el local
  * de la Fam. Barrientos en Huaral.
@@ -508,28 +519,28 @@ function Seccion3({ demo }: { demo: boolean }) {
     color: FRAME,
     fontFamily: SERIF_FONT,
     fontWeight: 700,
-    fontSize: "3.1cqw",
-    letterSpacing: "0.06em",
+    fontSize: "2.8cqw",
+    letterSpacing: "0.05em",
     lineHeight: 1.1,
     textDecoration: "none",
-    padding: "2.4cqw 1.5cqw",
-    borderRadius: "2.6cqw",
+    padding: "2.2cqw 1cqw",
+    borderRadius: "2.4cqw",
     boxShadow: "0 0.8cqw 2cqw rgba(22, 62, 51, 0.3)",
     whiteSpace: "nowrap",
   };
   return (
     <section aria-label="Ubicación" style={{ position: "relative", padding: `${SECTION_GAP} 0` }}>
-      <div style={{ position: "relative", containerType: "inline-size" }}>
+      <div style={{ position: "relative", containerType: "inline-size", width: SECCION_ANCHO, margin: "0 auto" }}>
         <ImagenSeccion file="seccion-3.png" alt="La chocolatada será en Av. Las Palmeras 156" />
         <div
           style={{
             position: "absolute",
-            left: "59%",
-            width: "29%",
-            top: "47%",
+            left: "57%",
+            width: "28%",
+            top: "50%",
             display: "flex",
             flexDirection: "column",
-            gap: "3cqw",
+            gap: "2.6cqw",
           }}
         >
           <a href={venue.mapsUrl} target="_blank" rel="noopener noreferrer" style={boton}>
@@ -633,6 +644,15 @@ const transformTira = (p: number) =>
  * afuera en vez de meterse otra vez al sobre. Cuando llega a 1 ya no hay nada
  * que mover y se dejan de escuchar los eventos.
  *
+ * SIN TRAMO MUERTO (4 dic 2026): como la tira ya no se mueve después de
+ * llegar a 1, el tramo fijo (TRAMO_SCROLL) quedaba "muerto" cada vez que se
+ * volvía a pasar por ahí, sobre todo al subir. Apenas p llega a 1, colapsar()
+ * achica la sección a la altura del bloque (sin tramo) y en el mismo cuadro
+ * corre el scroll lo mismo que se achicó, así en pantalla no se mueve nada y
+ * desde ahí el scroll es normal en los dos sentidos. Para que el navegador no
+ * corrija el scroll por su cuenta (scroll anchoring) y lo haga doble,
+ * InvitationChocolatada pone overflow-anchor: none en html.
+ *
  * Para no re-renderizar React en cada cuadro, el valor no va a un estado:
  * `aplicar(p)` lo escribe directo en el DOM. Los eventos de scroll se juntan
  * en un solo requestAnimationFrame por cuadro.
@@ -648,8 +668,18 @@ function useProgresoTira(
     const sec = seccion.current;
     const blq = bloque.current;
     if (!sec || !blq) return;
+    // Saca el tramo de scroll y compensa el scroll para que no salte nada:
+    // el bloque queda en la misma posición de la pantalla que tenía.
+    const colapsar = () => {
+      const bloqueAntes = blq.getBoundingClientRect().top;
+      sec.style.setProperty("height", `${blq.offsetHeight}px`);
+      const bloqueDespues = blq.getBoundingClientRect().top;
+      const corrida = bloqueDespues - bloqueAntes;
+      if (corrida) window.scrollBy(0, corrida);
+    };
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       aplicar(1);
+      colapsar();
       return;
     }
     let frame = 0;
@@ -670,7 +700,10 @@ function useProgresoTira(
       if (p - maximo > 0.0005) {
         maximo = p;
         aplicar(p);
-        if (p === 1) soltar();
+        if (p === 1) {
+          soltar();
+          colapsar();
+        }
       }
     };
     function pedir() {
@@ -1640,8 +1673,14 @@ export default function InvitationChocolatada({
       // suben con el scroll, solo que sin fijarse.)
       const prevX = body.style.overflowX;
       body.style.overflowX = "clip";
+      // Sin scroll anchoring: cuando el sobre saca su tramo de scroll
+      // (colapsar en useProgresoTira), la corrección la hace el código; si
+      // además corrigiera el navegador, el scroll se movería el doble.
+      const prevAnchor = html.style.overflowAnchor;
+      html.style.overflowAnchor = "none";
       return () => {
         body.style.overflowX = prevX;
+        html.style.overflowAnchor = prevAnchor;
       };
     }
     const prev = [html.style.overflow, body.style.overflow, html.style.overscrollBehavior];
