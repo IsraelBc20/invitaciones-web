@@ -244,55 +244,29 @@ const CHOCO_CSS = `
 .choco-playing .choco-disc { animation-play-state: running; }
 .choco-playing .choco-wave rect { animation: choco-wave 0.9s ease-in-out infinite; }
 .choco-player:focus-visible { outline: 2px solid ${RED}; outline-offset: 4px; border-radius: 12px; }
-/* Cielo estrellado del fondo verde (3 dic 2026): ver Estrellas. */
+/* Cielo estrellado del fondo verde (3 dic 2026; estrellas doradas con halo
+   desde el 4 dic 2026): ver Estrellas. Solo opacity y transform: van por el
+   compositor y no traban el scroll aunque sean muchas. */
 @keyframes choco-titilar {
-  0%, 100% { opacity: 0.2; transform: scale(0.7); }
+  0%, 100% { opacity: 0.35; transform: scale(0.82); }
   50% { opacity: 1; transform: scale(1); }
 }
 .choco-estrella {
   position: absolute;
-  border-radius: 50%;
-  background: radial-gradient(circle, #FFE9B8 0 18%, ${AMBAR} 32%, rgba(224, 166, 76, 0.35) 52%, rgba(224, 166, 76, 0) 72%);
   animation: choco-titilar var(--dur) ease-in-out var(--delay) infinite;
 }
-/* Las más grandes llevan además un destello en cruz. */
-.choco-estrella.grande::before,
-.choco-estrella.grande::after {
-  content: "";
+/* Halo: luz ámbar difuminada detrás de la estrella. Es un degradado radial,
+   no un filter: blur(), que con muchas estrellas sería caro en el celular. */
+.choco-estrella-halo {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 230%;
-  height: 12%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgba(224, 166, 76, 0), ${AMBAR}, rgba(224, 166, 76, 0));
-  transform: translate(-50%, -50%);
-}
-.choco-estrella.grande::after { transform: translate(-50%, -50%) rotate(90deg); }
-/* Pista "tócame" de la primera postal (4 dic 2026): latido suave y una onda
-   alrededor de la lupa. Pausada salvo con la clase en-vista. */
-@keyframes choco-latido {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.035); }
-}
-@keyframes choco-onda {
-  0% { transform: scale(1); opacity: 0.6; }
-  100% { transform: scale(1.9); opacity: 0; }
-}
-.choco-pista { animation: choco-latido 2.4s ease-in-out infinite; animation-play-state: paused; transform-origin: 50% 50%; }
-.choco-pista-icono::after {
-  content: "";
-  position: absolute;
-  inset: 0;
+  inset: -115%;
   border-radius: 50%;
-  border: 2px solid rgba(255, 245, 234, 0.9);
-  animation: choco-onda 2.4s ease-out infinite;
-  animation-play-state: paused;
+  background: radial-gradient(circle, rgba(248, 213, 138, 0.55) 0%, rgba(240, 190, 100, 0.22) 32%, rgba(224, 166, 76, 0) 66%);
 }
-.choco-pista.en-vista, .choco-pista.en-vista .choco-pista-icono::after { animation-play-state: running; }
+.choco-estrella svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 @media (prefers-reduced-motion: reduce) {
   .choco-disc, .choco-playing .choco-wave rect { animation: none; }
-  .choco-estrella { animation: none; opacity: 0.75; }
+  .choco-estrella { animation: none; opacity: 0.85; }
   .choco-pista, .choco-pista-icono::after { animation: none; }
 }
 `;
@@ -464,14 +438,46 @@ function ViniloFlotante({ src, visible }: { src: string; visible: boolean }) {
 // tres, centradas, así a los costados se ve algo más del verde con estrellas.
 const SECCION_ANCHO = "92%";
 
-/** Imagen de sección a ancho completo, alto natural (nunca recorta). */
-function ImagenSeccion({ file, alt, eager = false }: { file: string; alt: string; eager?: boolean }) {
+/**
+ * Imagen de sección a ancho completo, alto natural (nunca recorta), a su
+ * resolución completa (sin next/image, sin recompresión).
+ *
+ * Sale de `carpeta` (la de la invitación: photosPath) y, si ahí no existe,
+ * de la carpeta del demo. 4 dic 2026: antes salía SIEMPRE del demo, así que
+ * las versiones nuevas de alta resolución que la familia tenía en su carpeta
+ * (1366-1439px de ancho) nunca se mostraban: se veían las viejas de ~440px.
+ */
+function ImagenSeccion({
+  file,
+  alt,
+  eager = false,
+  carpeta = DEMO_PHOTOS_PATH,
+}: {
+  file: string;
+  alt: string;
+  eager?: boolean;
+  carpeta?: string;
+}) {
+  const ref = useRef<HTMLImageElement>(null);
+  const respaldo = `${DEMO_PHOTOS_PATH}/${file}`;
+  // Si falló antes de que React hidratara, onError ya no dispara: se revisa al
+  // montar y se cambia el src directo en el DOM.
+  useEffect(() => {
+    const img = ref.current;
+    if (img && img.complete && img.naturalWidth === 0 && !img.src.endsWith(respaldo)) img.src = respaldo;
+  }, [respaldo]);
   return (
+    // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={`${DEMO_PHOTOS_PATH}/${file}`}
+      ref={ref}
+      src={`${carpeta}/${file}`}
       alt={alt}
       draggable={false}
       loading={eager ? "eager" : "lazy"}
+      onError={(e) => {
+        const img = e.currentTarget;
+        if (!img.src.endsWith(respaldo)) img.src = respaldo;
+      }}
       style={{ display: "block", width: "100%", height: "auto" }}
     />
   );
@@ -485,10 +491,12 @@ function ImagenSeccion({ file, alt, eager = false }: { file: string; alt: string
  * "Toca para reproducir" queda debajo, sobre el verde.
  */
 function Seccion1({
+  photosPath,
   musicSrc,
   audioOk,
   onVisible,
 }: {
+  photosPath: string;
   musicSrc: string;
   audioOk: boolean;
   onVisible: (visible: boolean) => void;
@@ -508,6 +516,7 @@ function Seccion1({
       <div style={{ width: SECCION_ANCHO, margin: "0 auto" }}>
         <ImagenSeccion
           file="seccion-1.png"
+          carpeta={photosPath}
           alt="Querida Familia: con gran alegría los invitamos a nuestra Chocolatada Familiar, domingo 20 de diciembre a las 9:00 a.m."
           eager
         />
@@ -527,12 +536,13 @@ function Seccion1({
   );
 }
 
-function Seccion2() {
+function Seccion2({ photosPath }: { photosPath: string }) {
   return (
     <section aria-label="Lo más importante es estar juntos" style={{ position: "relative" }}>
       <div style={{ width: SECCION_ANCHO, margin: "0 auto" }}>
       <ImagenSeccion
         file="seccion-2.png"
+        carpeta={photosPath}
         alt="Lo más importante es estar juntos. Los meses pasan volando y la rutina muchas veces nos mantiene ocupados, pero hay algo que nunca debe cambiar: nuestras ganas de seguir siendo familia. Esto se trata de volver a escucharnos reír, darnos ese abrazo que quedó pendiente y recordar que, pase lo que pase, nos tenemos los unos a los otros."
       />
       </div>
@@ -553,7 +563,7 @@ function Seccion2() {
  * Demo: la ubicación de demostración de siempre (venueFor). Cliente: el local
  * de la Fam. Barrientos en Huaral.
  */
-function Seccion3({ demo }: { demo: boolean }) {
+function Seccion3({ demo, photosPath }: { demo: boolean; photosPath: string }) {
   const venue = venueFor(demo, VENUE_FAM_BARRIENTOS);
   const boton: React.CSSProperties = {
     display: "block",
@@ -574,7 +584,7 @@ function Seccion3({ demo }: { demo: boolean }) {
   return (
     <section aria-label="Ubicación" style={{ position: "relative", padding: `${SECTION_GAP} 0` }}>
       <div style={{ position: "relative", containerType: "inline-size", width: SECCION_ANCHO, margin: "0 auto" }}>
-        <ImagenSeccion file="seccion-3.png" alt="La chocolatada será en Av. Las Palmeras 156" />
+        <ImagenSeccion file="seccion-3.png" carpeta={photosPath} alt="La chocolatada será en Av. Las Palmeras 156" />
         <div
           style={{
             position: "absolute",
@@ -1625,7 +1635,17 @@ function SeccionFinal() {
 // salidas de un PRNG con semilla: con Math.random() el HTML del servidor no
 // coincidiría con el del navegador.
 
-const ESTRELLAS_CANTIDAD = 100;
+// 4 dic 2026: de 100 a 170, con tres tamaños (muchas chicas, algunas medianas
+// y pocas grandes).
+const ESTRELLAS_CANTIDAD = 170;
+
+// Estrella de 5 puntas en un viewBox de 100: polígono con trazo grueso y
+// esquinas redondeadas (stroke-linejoin: round), así las puntas son suaves.
+const ESTRELLA_PUNTOS = Array.from({ length: 10 }, (_, i) => {
+  const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+  const r = i % 2 === 0 ? 40 : 18;
+  return `${(50 + r * Math.cos(ang)).toFixed(2)},${(52 + r * Math.sin(ang)).toFixed(2)}`;
+}).join(" ");
 
 function prng(semilla: number) {
   let a = semilla >>> 0;
@@ -1641,15 +1661,18 @@ function prng(semilla: number) {
 const ESTRELLAS = (() => {
   const r = prng(20261220);
   return Array.from({ length: ESTRELLAS_CANTIDAD }, (_, i) => {
-    const grande = r() < 0.25;
+    const t = r();
+    // 65% chicas (6-9px), 27% medianas (10-14px), 8% grandes (16-22px).
+    const size = t < 0.65 ? 6 + r() * 3 : t < 0.92 ? 10 + r() * 4 : 16 + r() * 6;
     return {
       // Repartidas a lo alto en franjas parejas (con algo de azar dentro de
       // cada franja) para que no se amontonen.
       top: ((i + r()) / ESTRELLAS_CANTIDAD) * 100,
       left: 2 + r() * 96,
-      size: grande ? 9 + r() * 5 : 4 + r() * 4,
-      grande,
-      dur: 2.2 + r() * 3,
+      size,
+      // Un leve giro distinto para cada una, así no se ven todas iguales.
+      giro: Math.round(r() * 30 - 15),
+      dur: 2.2 + r() * 3.2,
       delay: -r() * 5,
     };
   });
@@ -1661,10 +1684,30 @@ function Estrellas() {
       aria-hidden="true"
       style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", zIndex: 0 }}
     >
+      {/* La estrella y su degradado se definen una sola vez; cada estrella es
+          un <use> que la reutiliza. */}
+      <svg width="0" height="0" style={{ position: "absolute" }} focusable="false">
+        <defs>
+          <radialGradient id="choco-oro" cx="50%" cy="46%" r="58%">
+            <stop offset="0%" stopColor="#FFF4D6" />
+            <stop offset="38%" stopColor="#F8D58A" />
+            <stop offset="100%" stopColor={AMBAR} />
+          </radialGradient>
+          <symbol id="choco-estrella" viewBox="0 0 100 100">
+            <polygon
+              points={ESTRELLA_PUNTOS}
+              fill="url(#choco-oro)"
+              stroke="url(#choco-oro)"
+              strokeWidth="9"
+              strokeLinejoin="round"
+            />
+          </symbol>
+        </defs>
+      </svg>
       {ESTRELLAS.map((e, i) => (
         <span
           key={i}
-          className={e.grande ? "choco-estrella grande" : "choco-estrella"}
+          className="choco-estrella"
           style={
             {
               top: `${e.top.toFixed(2)}%`,
@@ -1675,7 +1718,12 @@ function Estrellas() {
               "--delay": `${e.delay.toFixed(2)}s`,
             } as React.CSSProperties
           }
-        />
+        >
+          <span className="choco-estrella-halo" />
+          <svg viewBox="0 0 100 100" style={{ transform: `rotate(${e.giro}deg)` }}>
+            <use href="#choco-estrella" />
+          </svg>
+        </span>
       ))}
     </div>
   );
@@ -1775,9 +1823,9 @@ export default function InvitationChocolatada({
       {opened ? (
         <>
           <Estrellas />
-          <Seccion1 musicSrc={musicSrc} audioOk={audioOk} onVisible={alVerSeccion1} />
-          <Seccion2 />
-          <Seccion3 demo={demo} />
+          <Seccion1 photosPath={photosPath} musicSrc={musicSrc} audioOk={audioOk} onVisible={alVerSeccion1} />
+          <Seccion2 photosPath={photosPath} />
+          <Seccion3 demo={demo} photosPath={photosPath} />
           <Seccion4 photosPath={photosPath} />
           <SeccionFecha photosPath={photosPath} familia={familia} />
           <SeccionFinal />
