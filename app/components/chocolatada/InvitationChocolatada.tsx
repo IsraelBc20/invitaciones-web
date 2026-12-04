@@ -1113,22 +1113,25 @@ const mensajeConfirmar = (familia: [string, string]) =>
 
 // Zona libre para el botón: del final del texto (357) a las rayas (~516).
 // Píldora: 1366x384; su cuerpo verde empieza al 17% de su alto (arriba van
-// las patitas). Al 62% del ancho, terminando 24 unidades antes de las rayas
-// (3 dic 2026: antes 70% y pegada al borde).
-const PILDORA_W = FECHA_W * 0.62;
+// las patitas). Al 50% del ancho, terminando 24 unidades antes de las rayas
+// (4 dic 2026; antes 62%, y antes 70% pegada al borde).
+const PILDORA_W = FECHA_W * 0.5;
 const PILDORA_H = PILDORA_W * (384 / 1366);
 const PILDORA_ABAJO = 492;
 const PILDORA_ARRIBA = PILDORA_ABAJO - PILDORA_H;
 const PILDORA_CUERPO = PILDORA_ARRIBA + PILDORA_H * 0.17;
 // Perrito: 737x768, centrado entre las patitas (48,5% del ancho de la píldora).
-const PERRO_W = 92;
+const PERRO_W = 86;
 const PERRO_H = PERRO_W * (768 / 737);
 const PERRO_CENTRO_X = (FECHA_W - PILDORA_W) / 2 + PILDORA_W * 0.485;
 // Empieza con su borde de arriba justo en el cuerpo de la píldora (no se ve
-// nada) y termina mostrando el 62% de arriba: orejas, gorro, ojos y nariz.
-// Su borde de arriba queda en la ~377: 20 unidades debajo del texto (357).
+// nada) y termina mostrando el 84% de arriba: la cabeza entera hasta la
+// barbilla (la barbilla está en el ~81-83% del PNG; abajo solo hay cuello).
+// 4 dic 2026: antes asomaba el 62% y quedaba cortado a la altura de la nariz.
+// Su borde de arriba queda en la ~372: ~15 unidades debajo del texto (357).
+const PERRO_VISIBLE = 0.84;
 const PERRO_TOP_INICIO = PILDORA_CUERPO;
-const PERRO_TOP_FINAL = PILDORA_CUERPO - PERRO_H * 0.62;
+const PERRO_TOP_FINAL = PILDORA_CUERPO - PERRO_H * PERRO_VISIBLE;
 const PERRO_RECORRIDO = PERRO_TOP_INICIO - PERRO_TOP_FINAL;
 // Ventana que recorta al perrito por abajo (justo arriba del borde inferior
 // de la píldora): lo que baja de ahí nunca se ve.
@@ -1138,10 +1141,11 @@ const transformPerro = (p: number) =>
   `translateX(-50%) translateY(calc(${uf(PERRO_RECORRIDO)} * ${(1 - p).toFixed(4)}))`;
 
 /**
- * Progreso del perrito (0 = escondido, 1 = asomado), atado al scroll y SOLO
- * DE AVANCE, con el mismo criterio que la tira del sobre: se guarda el máximo
- * alcanzado y nunca vuelve a esconderse. Arranca cuando la píldora asoma por
- * abajo de la pantalla y termina cuando su borde de arriba llega al 55% de la
+ * Progreso del perrito (0 = escondido, 1 = asomado), atado al scroll EN LOS
+ * DOS SENTIDOS (4 dic 2026; antes solo avanzaba): al bajar se asoma y al
+ * subir se vuelve a esconder detrás de la píldora. (El sobre de las postales
+ * sigue siendo solo de avance.) Arranca cuando la píldora asoma por abajo de
+ * la pantalla y termina cuando su borde de arriba llega al 55% de la
  * pantalla, o antes si la página no da para tanto (para que al final del
  * scroll quede siempre asomado del todo). Un requestAnimationFrame por cuadro
  * y el transform escrito directo en el DOM. Con "reducir movimiento", asomado
@@ -1156,11 +1160,7 @@ function useAsomarPerrito(pildora: React.RefObject<HTMLElement | null>, aplicar:
       return;
     }
     let frame = 0;
-    let maximo = -1;
-    const soltar = () => {
-      window.removeEventListener("scroll", pedir);
-      window.removeEventListener("resize", pedir);
-    };
+    let ultimo = -1;
     const medir = () => {
       frame = 0;
       const vh = window.innerHeight;
@@ -1172,20 +1172,21 @@ function useAsomarPerrito(pildora: React.RefObject<HTMLElement | null>, aplicar:
       let p = Math.min(1, Math.max(0, (vh - top) / (vh - fin)));
       if (p > 0.995) p = 1;
       else if (p < 0.005) p = 0;
-      if (p - maximo > 0.0005) {
-        maximo = p;
+      // Sube y baja con el scroll: se aplica cualquier cambio.
+      if (Math.abs(p - ultimo) > 0.0005) {
+        ultimo = p;
         aplicar(p);
-        if (p === 1) soltar();
       }
     };
-    function pedir() {
+    const pedir = () => {
       if (!frame) frame = requestAnimationFrame(medir);
-    }
+    };
     window.addEventListener("scroll", pedir, { passive: true });
     window.addEventListener("resize", pedir);
     medir();
     return () => {
-      soltar();
+      window.removeEventListener("scroll", pedir);
+      window.removeEventListener("resize", pedir);
       if (frame) cancelAnimationFrame(frame);
     };
   }, [pildora, aplicar]);
@@ -1329,10 +1330,14 @@ function SeccionFecha({ photosPath, familia }: { photosPath: string; familia: [s
 
   return (
     <section aria-label="La fecha se acerca" style={{ position: "relative", padding: `${SECTION_GAP} 0` }}>
+      {/* Tarjeta al 89% del ancho, centrada: el verde (con las estrellas)
+          queda como paspartú a los costados (4 dic 2026; antes ocupaba todo
+          el ancho). Todo lo de encima va en cqw de esta caja y escala con ella. */}
       <div
         style={{
           position: "relative",
-          width: "100%",
+          width: "89%",
+          margin: "0 auto",
           aspectRatio: `${FECHA_W} / ${FECHA_H}`,
           containerType: "inline-size",
         }}
@@ -1425,7 +1430,7 @@ function SeccionFecha({ photosPath, familia }: { photosPath: string; familia: [s
               alignItems: "center",
               justifyContent: "center",
               fontFamily: BUTTON_FONT,
-              fontSize: "4.1cqw",
+              fontSize: "3.5cqw",
               letterSpacing: "0.06em",
               color: FRAME,
               whiteSpace: "nowrap",
@@ -1441,12 +1446,19 @@ function SeccionFecha({ photosPath, familia }: { photosPath: string; familia: [s
 
 // ─── Sección final (3 dic 2026) ──────────────────────────────────────────────
 // final.png (1366x1128: "Felices Fiestas" en crema con sombra, fondo
-// transparente) a ancho completo, sola. Es del diseño: carpeta del demo.
+// transparente), sola y centrada. Es del diseño: carpeta del demo.
+// 4 dic 2026: al 66% del ancho (máx. 300px) en vez de a ancho completo, para
+// que alrededor respire el verde con las estrellas.
 
 function SeccionFinal() {
   return (
-    <section aria-label="Felices Fiestas" style={{ position: "relative", padding: `${SECTION_GAP} 0` }}>
-      <ImagenSeccion file="final.png" alt="Felices Fiestas" />
+    <section
+      aria-label="Felices Fiestas"
+      style={{ position: "relative", padding: `calc(${SECTION_GAP} * 1.5) 0 calc(${SECTION_GAP} * 2)` }}
+    >
+      <div style={{ width: "min(66%, 300px)", margin: "0 auto" }}>
+        <ImagenSeccion file="final.png" alt="Felices Fiestas" />
+      </div>
     </section>
   );
 }
