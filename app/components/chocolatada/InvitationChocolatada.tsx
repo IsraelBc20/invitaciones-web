@@ -1370,11 +1370,15 @@ const uf = (px: number) => `${((px / FECHA_W) * 100).toFixed(4)}cqw`;
 export type EventoChocolatada = { iso: string; hora: string };
 const EVENTO_DEMO: EventoChocolatada = { iso: "2026-12-20T09:00:00-05:00", hora: "9:00 a.m." };
 
-// Confirmación por WhatsApp. Por ahora, en pruebas, el mismo número en la demo
-// y en el cliente. Sin emojis (regla del proyecto).
-const WA_CONFIRMAR = "51993092110";
-const mensajeConfirmar = (familia: [string, string]) =>
-  `¡Hola! Con mucha alegría confirmo mi asistencia a la Chocolatada Familiar de la ${familia.join(" ")} el domingo 20 de diciembre. ¡Allí estaremos para compartir un chocolate calientito, abrazos y mucho cariño en esta Navidad!`;
+// Confirmación por WhatsApp del botón "Confirmar asistencia": cada invitación
+// pasa la suya (prop confirmar; la Fam. Barrientos, en su page.tsx). La demo
+// usa la de abajo: el número del negocio (nunca el de un cliente) y un mensaje
+// de prueba sin emojis.
+export type ConfirmarChocolatada = { telefono: string; mensaje: string };
+const confirmarDemo = (familia: [string, string]): ConfirmarChocolatada => ({
+  telefono: "51993092110",
+  mensaje: `¡Hola! Con mucha alegría confirmo mi asistencia a la Chocolatada Familiar de la ${familia.join(" ")} el domingo 20 de diciembre. ¡Allí estaremos para compartir un chocolate calientito, abrazos y mucho cariño en esta Navidad!`,
+});
 
 // Zona libre para el botón: del final del texto (400) a las rayas (516).
 // Píldora: 1366x384; su cuerpo verde empieza al 17% de su alto (arriba van
@@ -1590,12 +1594,12 @@ function FondoFechaGenerico() {
 
 function SeccionFecha({
   photosPath,
-  familia,
   eventoIso,
+  confirmar,
 }: {
   photosPath: string;
-  familia: [string, string];
   eventoIso: string;
+  confirmar: ConfirmarChocolatada;
 }) {
   const fondo = `${photosPath}/seccion-4.png`;
   const disponible = useImagenesDisponibles([fondo]);
@@ -1606,7 +1610,8 @@ function SeccionFecha({
     if (perroRef.current) perroRef.current.style.transform = transformPerro(p);
   }, []);
   useAsomarPerrito(pildoraRef, aplicar);
-  const waLink = `https://wa.me/${WA_CONFIRMAR}?text=${encodeURIComponent(mensajeConfirmar(familia))}`;
+  // encodeURIComponent codifica el texto en UTF-8 (tildes, ¡, ñ y emojis).
+  const waLink = `https://wa.me/${confirmar.telefono}?text=${encodeURIComponent(confirmar.mensaje)}`;
 
   return (
     <section aria-label="La fecha se acerca" style={{ position: "relative", padding: `${SECTION_GAP} 0` }}>
@@ -2046,6 +2051,7 @@ export default function InvitationChocolatada({
   photosPath = DEMO_PHOTOS_PATH,
   musicSrc = MUSIC_SRC,
   evento = EVENTO_DEMO,
+  confirmar,
 }: {
   demo?: boolean;
   /**
@@ -2065,6 +2071,12 @@ export default function InvitationChocolatada({
   familia?: [string, string];
   /** Fecha y hora del evento, las mismas que dice seccion-1.png. */
   evento?: EventoChocolatada;
+  /**
+   * WhatsApp del botón "Confirmar asistencia" (número sin "+" ni espacios, y
+   * mensaje sin codificar). Sin ella, el número del negocio y un mensaje de
+   * prueba (lo que usa la demo).
+   */
+  confirmar?: ConfirmarChocolatada;
 }) {
   const [opened, setOpened] = useState(false);
   // La invitación se monta detrás de la portada ya desvanecida (ver abrir);
@@ -2198,7 +2210,7 @@ export default function InvitationChocolatada({
           <Seccion2 photosPath={photosPath} />
           <Seccion3 demo={demo} photosPath={photosPath} />
           <Seccion4 photosPath={photosPath} />
-          <SeccionFecha photosPath={photosPath} familia={familia} eventoIso={evento.iso} />
+          <SeccionFecha photosPath={photosPath} eventoIso={evento.iso} confirmar={confirmar ?? confirmarDemo(familia)} />
           <SeccionFinal />
           {audioOk && <ViniloFlotante src={musicSrc} visible={!seccion1Visible} />}
         </>
