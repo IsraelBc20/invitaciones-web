@@ -152,11 +152,14 @@ function ConTilde({ vocal }: { vocal: string }) {
 function Gate({
   familia,
   photosPath,
+  botonTop,
   saliendo,
   onOpen,
 }: {
   familia: [string, string];
   photosPath: string;
+  /** Alto del botón en % de intro.png (cada intro tiene el título en otro lugar). */
+  botonTop: string;
   /** Tocaron "Abrir invitación": la imagen se desvanece al crema del fondo. */
   saliendo: boolean;
   onOpen: () => void;
@@ -220,7 +223,7 @@ function Gate({
           disabled={saliendo}
           style={{
             position: "absolute",
-            top: "56%",
+            top: botonTop,
             left: "50%",
             transform: "translateX(-50%)",
             maxWidth: "42cqw",
@@ -598,7 +601,15 @@ function Seccion1({
     return () => io.disconnect();
   }, [onVisible]);
   return (
-    <section ref={ref} aria-label="Invitación a la Chocolatada Familiar" style={{ position: "relative", paddingBottom: 28 }}>
+    <section
+      ref={ref}
+      aria-label="Invitación a la Chocolatada Familiar"
+      // 4 dic 2026: antes la imagen pegaba arriba (0px) y abajo quedaban
+      // ~60px hasta la tarjeta de la sección 2 (paddingBottom 28 + el borde
+      // transparente de seccion-2.png). Con 10vw arriba y 8px abajo queda el
+      // mismo aire arriba y abajo (~40px a 390-412).
+      style={{ position: "relative", paddingTop: "10vw", paddingBottom: 8 }}
+    >
       <Cielo estrellas={CIELOS.invitacion} />
       <Aparecer sinFundido>
       <div style={{ width: SECCION_ANCHO, margin: "0 auto" }}>
@@ -684,7 +695,9 @@ function Seccion3({ demo, photosPath }: { demo: boolean; photosPath: string }) {
             position: "absolute",
             left: "57%",
             width: "28%",
-            top: "50%",
+            // 4 dic 2026: antes 50% (filas 173-253); al 55% su centro cae a la
+            // altura del centro de la señora (~fila 229 de 347).
+            top: "55%",
             display: "flex",
             flexDirection: "column",
             gap: "2.6cqw",
@@ -1383,28 +1396,28 @@ const confirmarDemo = (familia: [string, string]): ConfirmarChocolatada => ({
 // Zona libre para el botón: del final del texto (400) a las rayas (516).
 // Píldora: 1366x384; su cuerpo verde empieza al 17% de su alto (arriba van
 // las patitas). Al 50% del ancho.
-// 4 dic 2026 (imagen nueva, con el texto 43 unidades más largo): la píldora
-// baja hasta quedar MONTADA sobre el borde a rayas (el centro de su cuerpo,
-// en la 518, sobre el comienzo de las rayas, y 7 unidades por fuera de la
-// tarjeta), como el vinilo sobre el borde de la sección 1. Antes terminaba en
-// la 492, dentro del crema: así la cabeza del perrito tapaba las dos últimas
-// líneas del texto nuevo, y para que entrara adentro había que achicar
-// píldora y perrito ~25% (el texto del botón quedaba en ~10px).
-const PILDORA_W = FECHA_W * 0.5;
+// 4 dic 2026 (imagen nueva, con el texto 43 unidades más largo): píldora y
+// perrito al 80% (BOTON_ESCALA, los dos juntos, con la letra del botón) y la
+// píldora DENTRO de la tarjeta, terminando 6 unidades antes de las rayas. Así
+// el perrito asomado queda 10 unidades debajo del texto. (Antes, al 100%, la
+// píldora iba montada sobre el borde a rayas y salía 7 unidades de la
+// tarjeta, porque adentro no entraban.)
+const BOTON_ESCALA = 0.8;
+const PILDORA_W = FECHA_W * 0.5 * BOTON_ESCALA;
 const PILDORA_H = PILDORA_W * (384 / 1366);
-const PILDORA_ABAJO = 540;
+const PILDORA_ABAJO = 510;
 const PILDORA_ARRIBA = PILDORA_ABAJO - PILDORA_H;
 const PILDORA_CUERPO = PILDORA_ARRIBA + PILDORA_H * 0.17;
 // Perrito: 737x768, centrado entre las patitas (48,5% del ancho de la píldora).
-const PERRO_W = 86;
+const PERRO_W = 86 * BOTON_ESCALA;
 const PERRO_H = PERRO_W * (768 / 737);
 // +4 unidades a la derecha (4 dic 2026, ajuste fino pedido por el usuario).
-const PERRO_CENTRO_X = (FECHA_W - PILDORA_W) / 2 + PILDORA_W * 0.485 + 4;
+const PERRO_CENTRO_X = (FECHA_W - PILDORA_W) / 2 + PILDORA_W * 0.485 + 4 * BOTON_ESCALA;
 // Empieza con su borde de arriba justo en el cuerpo de la píldora (no se ve
 // nada) y termina mostrando el 84% de arriba: la cabeza entera hasta la
 // barbilla (la barbilla está en el ~81-83% del PNG; abajo solo hay cuello).
 // 4 dic 2026: antes asomaba el 62% y quedaba cortado a la altura de la nariz.
-// Su borde de arriba queda en la ~416: 16 unidades debajo del texto (400).
+// Su borde de arriba queda en la ~410: 10 unidades debajo del texto (400).
 const PERRO_VISIBLE = 0.89; // 4 dic 2026: antes 0,84, asoma un poco más
 const PERRO_TOP_INICIO = PILDORA_CUERPO;
 const PERRO_TOP_FINAL = PILDORA_CUERPO - PERRO_H * PERRO_VISIBLE;
@@ -1717,7 +1730,7 @@ function SeccionFecha({
               alignItems: "center",
               justifyContent: "center",
               fontFamily: BUTTON_FONT,
-              fontSize: "3.5cqw",
+              fontSize: `${(3.5 * BOTON_ESCALA).toFixed(2)}cqw`,
               letterSpacing: "0.06em",
               color: FRAME,
               whiteSpace: "nowrap",
@@ -1878,7 +1891,7 @@ function crearCielo(semilla: number, aspecto: number, tapado?: Zona): Grupo[] {
 // huecos sin estrellas en los bordes irregulares. Si cambian las imágenes o
 // los altos de las secciones, volver a medir.
 const CIELOS = {
-  invitacion: crearCielo(11, 1.58, [0.156, 0.843, 0.12, 1.27]),
+  invitacion: crearCielo(11, 1.63, [0.156, 0.843, 0.22, 1.37]),
   importante: crearCielo(22, 1.36, [0.152, 0.867, 0.09, 1.27]),
   ubicacion: crearCielo(33, 0.9, [0.16, 0.84, 0.24, 0.74]),
   sobre: crearCielo(44, 2.2),
@@ -2052,6 +2065,7 @@ export default function InvitationChocolatada({
   musicSrc = MUSIC_SRC,
   evento = EVENTO_DEMO,
   confirmar,
+  introBotonTop = "56%",
 }: {
   demo?: boolean;
   /**
@@ -2071,6 +2085,12 @@ export default function InvitationChocolatada({
   familia?: [string, string];
   /** Fecha y hora del evento, las mismas que dice seccion-1.png. */
   evento?: EventoChocolatada;
+  /**
+   * Alto del botón "Abrir invitación" en % de su intro.png. La de la demo
+   * tiene el título hasta la fila 1070 de 1920: el botón va al 56% (1075). La
+   * de la Fam. Barrientos lo termina en la 920 y pasa 52% (4 dic 2026).
+   */
+  introBotonTop?: string;
   /**
    * WhatsApp del botón "Confirmar asistencia" (número sin "+" ni espacios, y
    * mensaje sin codificar). Sin ella, el número del negocio y un mensaje de
@@ -2215,7 +2235,9 @@ export default function InvitationChocolatada({
           {audioOk && <ViniloFlotante src={musicSrc} visible={!seccion1Visible} />}
         </>
       )}
-      {!montada && <Gate familia={familia} photosPath={photosPath} saliendo={saliendo} onOpen={abrir} />}
+      {!montada && (
+        <Gate familia={familia} photosPath={photosPath} botonTop={introBotonTop} saliendo={saliendo} onOpen={abrir} />
+      )}
       {/* El mismo elemento pasa de quieto a desvanecerse (ver abrir). */}
       {montada && (!opened || velo) && (
         <div

@@ -32,6 +32,9 @@ export default function Page() {
       // a las 10:00): la cuenta regresiva apunta a esta hora.
       evento={{ iso: "2026-12-20T10:00:00-05:00", hora: "10:00 a.m." }}
       confirmar={{ telefono: WHATSAPP_CONFIRMAR, mensaje: MENSAJE_CONFIRMAR }}
+      // Su intro.png tiene el título más arriba que la de la demo (termina en
+      // la fila 920 de 1920): el botón sube del 56% al 52%.
+      introBotonTop="52%"
     />
   );
 }
