@@ -70,6 +70,16 @@ function getAudio(src: string, group: string) {
   return audio;
 }
 
+/**
+ * Crea el audio del grupo (si no existe) y deja que el navegador lo empiece a
+ * descargar (preload "auto"), sin reproducirlo. Lo usa Chocolatada al tocar
+ * "Abrir invitación": así la canción ya está cargada cuando se toca el vinilo.
+ * El play() posterior reusa este mismo elemento.
+ */
+export function precargarMusica(src: string, group: string) {
+  getAudio(src, group);
+}
+
 /** El elemento de audio que controla el FAB (null si nunca sonó). */
 export const getMusicAudio = () => audio;
 

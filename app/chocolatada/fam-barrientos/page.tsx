@@ -12,5 +12,10 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <InvitationChocolatada photosPath="/chocolatada/fam-barrientos" />;
+  return (
+    <InvitationChocolatada
+      photosPath="/chocolatada/fam-barrientos"
+      musicSrc="/chocolatada/fam-barrientos/audio.mp3"
+    />
+  );
 }

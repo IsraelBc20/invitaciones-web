@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { useMusic } from "@/app/components/shared/useMusic";
+import { precargarMusica, useMusic } from "@/app/components/shared/useMusic";
 import { ChevronLeft, ChevronRight, Snowflake, X, ZoomIn } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
 import { venueFor, VENUE_FAM_BARRIENTOS } from "@/lib/venue";
@@ -149,7 +149,7 @@ function ConTilde({ vocal }: { vocal: string }) {
  * arranca al 56% del alto y no pasa de ±21% del ancho desde el centro, así
  * entra en ese hueco sin tocarla. Si se cambia intro.png, volver a medir.
  */
-function Gate({ familia, onOpen }: { familia: [string, string]; onOpen: () => void }) {
+function Gate({ familia, photosPath, onOpen }: { familia: [string, string]; photosPath: string; onOpen: () => void }) {
   return (
     <section
       aria-label="Portada"
@@ -187,7 +187,7 @@ function Gate({ familia, onOpen }: { familia: [string, string]; onOpen: () => vo
         }}
       >
         <Image
-          src={`${DEMO_PHOTOS_PATH}/intro.png`}
+          src={`${photosPath}/intro.png`}
           alt={`${familia.join(" ")}: invitación a la chocolatada navideña`}
           fill
           sizes="(max-width: 430px) 100vw, 430px"
@@ -233,23 +233,6 @@ function Gate({ familia, onOpen }: { familia: [string, string]; onOpen: () => vo
 
 // ─── Utilidades ──────────────────────────────────────────────────────────────
 
-/** true si el archivo existe (HEAD). Sin music.mp3 el reproductor no hace nada. */
-function useFileAvailable(src: string) {
-  const [ok, setOk] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    fetch(src, { method: "HEAD" })
-      .then((r) => {
-        const type = r.headers.get("content-type") ?? "";
-        if (alive) setOk(r.ok && !type.includes("text/html"));
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [src]);
-  return ok;
-}
 
 // ─── Reproductor (encima de la sección 1) ────────────────────────────────────
 
@@ -364,9 +347,8 @@ const BOTON_PAD = 6;
 // reproductor para quedar a caballo del borde inferior de seccion-1.png.
 const REPRODUCTOR_SOLAPE = BOTON_PAD + DISCO_SOBRA + BANDA_ALTO / 2;
 
-function Reproductor() {
-  const disponible = useFileAvailable(MUSIC_SRC);
-  const { playing, toggle } = useMusic(MUSIC_SRC, DESIGN_ID);
+function Reproductor({ src, disponible }: { src: string; disponible: boolean }) {
+  const { playing, toggle } = useMusic(src, DESIGN_ID);
 
   return (
     <button
@@ -429,6 +411,50 @@ function Reproductor() {
   );
 }
 
+/**
+ * Vinilo flotante (4 dic 2026): mini versión del de la sección 1, fijo abajo a
+ * la derecha. Aparece (fade) cuando la sección 1 sale de la pantalla y se va
+ * cuando vuelve. Usa el MISMO audio que el vinilo grande (useMusic con el mismo
+ * src y grupo comparte un único elemento de audio), así los dos controles
+ * reflejan siempre el mismo estado. Sin audio disponible no se muestra.
+ * z-index 150: encima del contenido y del banner de demo (110), debajo del
+ * visor de fotos (200).
+ */
+function ViniloFlotante({ src, visible }: { src: string; visible: boolean }) {
+  const { playing, toggle } = useMusic(src, DESIGN_ID);
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={playing ? "Pausar música" : "Reproducir música"}
+      aria-pressed={playing}
+      aria-hidden={!visible}
+      tabIndex={visible ? 0 : -1}
+      className={`choco-player${playing ? " choco-playing" : ""}`}
+      style={{
+        position: "fixed",
+        zIndex: 150,
+        right: "max(16px, calc(50vw - 215px + 16px))",
+        bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)",
+        width: 58,
+        height: 58,
+        padding: 0,
+        border: `3px solid ${RED}`,
+        borderRadius: "50%",
+        background: RED,
+        boxShadow: "0 6px 16px rgba(0, 0, 0, 0.35)",
+        cursor: "pointer",
+        opacity: visible ? 1 : 0,
+        transform: visible ? "scale(1)" : "scale(0.85)",
+        pointerEvents: visible ? "auto" : "none",
+        transition: "opacity 0.35s ease, transform 0.35s ease",
+      }}
+    >
+      <Vinilo size={52} />
+    </button>
+  );
+}
+
 // ─── Secciones 1 y 2: imágenes completas (3 dic 2026) ────────────────────────
 // El contenido de estas secciones viene diseñado dentro de los PNG: aquí solo
 // se muestran a ancho completo, sin recortar. Los PNG son transparentes
@@ -458,9 +484,26 @@ function ImagenSeccion({ file, alt, eager = false }: { file: string; alt: string
  * borde inferior del crema, mitad sobre la imagen y mitad sobre el verde, y
  * "Toca para reproducir" queda debajo, sobre el verde.
  */
-function Seccion1() {
+function Seccion1({
+  musicSrc,
+  audioOk,
+  onVisible,
+}: {
+  musicSrc: string;
+  audioOk: boolean;
+  onVisible: (visible: boolean) => void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  // Si la sección (con su vinilo) se ve, el vinilo flotante se esconde.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => onVisible(e.isIntersecting), { threshold: 0.05 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [onVisible]);
   return (
-    <section aria-label="Invitación a la Chocolatada Familiar" style={{ position: "relative", paddingBottom: 28 }}>
+    <section ref={ref} aria-label="Invitación a la Chocolatada Familiar" style={{ position: "relative", paddingBottom: 28 }}>
       <style>{CHOCO_CSS}</style>
       <div style={{ width: SECCION_ANCHO, margin: "0 auto" }}>
         <ImagenSeccion
@@ -478,7 +521,7 @@ function Seccion1() {
           justifyContent: "center",
         }}
       >
-        <Reproductor />
+        <Reproductor src={musicSrc} disponible={audioOk} />
       </div>
     </section>
   );
@@ -1644,8 +1687,15 @@ export default function InvitationChocolatada({
   demo = false,
   familia = ["Fam.", "Barrientos"],
   photosPath = DEMO_PHOTOS_PATH,
+  musicSrc = MUSIC_SRC,
 }: {
   demo?: boolean;
+  /**
+   * Canción del vinilo. La demo usa /chocolatada-demo/music.mp3 (al 4 dic
+   * 2026 no existe: el vinilo no hace nada y el flotante no aparece) y la
+   * ruta cliente su audio.mp3.
+   */
+  musicSrc?: string;
   /**
    * Fotos propias de la invitación (postales del sobre: fondo-foto.png y
    * foto1..foto4.png). La demo usa /chocolatada-demo/photos y la ruta cliente
@@ -1657,6 +1707,25 @@ export default function InvitationChocolatada({
   familia?: [string, string];
 }) {
   const [opened, setOpened] = useState(false);
+  const [audioOk, setAudioOk] = useState(false);
+  const [seccion1Visible, setSeccion1Visible] = useState(true);
+  const alVerSeccion1 = useCallback((v: boolean) => setSeccion1Visible(v), []);
+
+  // Al tocar "Abrir invitación" (y no antes: entrar a la página no descarga la
+  // canción) se comprueba que el audio exista y se empieza a precargar en
+  // segundo plano. No suena solo: recién al tocar el vinilo.
+  const abrir = () => {
+    setOpened(true);
+    fetch(musicSrc, { method: "HEAD" })
+      .then((r) => {
+        const tipo = r.headers.get("content-type") ?? "";
+        if (r.ok && !tipo.includes("text/html")) {
+          precargarMusica(musicSrc, DESIGN_ID);
+          setAudioOk(true);
+        }
+      })
+      .catch(() => {});
+  };
 
   // Con la portada cerrada no hay scroll; al abrir, el scroll continuo
   // empieza desde la sección 1 (seccion-1.png).
@@ -1706,15 +1775,16 @@ export default function InvitationChocolatada({
       {opened ? (
         <>
           <Estrellas />
-          <Seccion1 />
+          <Seccion1 musicSrc={musicSrc} audioOk={audioOk} onVisible={alVerSeccion1} />
           <Seccion2 />
           <Seccion3 demo={demo} />
           <Seccion4 photosPath={photosPath} />
           <SeccionFecha photosPath={photosPath} familia={familia} />
           <SeccionFinal />
+          {audioOk && <ViniloFlotante src={musicSrc} visible={!seccion1Visible} />}
         </>
       ) : (
-        <Gate familia={familia} onOpen={() => setOpened(true)} />
+        <Gate familia={familia} photosPath={photosPath} onOpen={abrir} />
       )}
     </div>
   );
