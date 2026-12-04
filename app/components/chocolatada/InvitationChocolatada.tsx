@@ -149,7 +149,18 @@ function ConTilde({ vocal }: { vocal: string }) {
  * arranca al 56% del alto y no pasa de ±21% del ancho desde el centro, así
  * entra en ese hueco sin tocarla. Si se cambia intro.png, volver a medir.
  */
-function Gate({ familia, photosPath, onOpen }: { familia: [string, string]; photosPath: string; onOpen: () => void }) {
+function Gate({
+  familia,
+  photosPath,
+  saliendo,
+  onOpen,
+}: {
+  familia: [string, string];
+  photosPath: string;
+  /** Tocaron "Abrir invitación": la imagen se desvanece al crema del fondo. */
+  saliendo: boolean;
+  onOpen: () => void;
+}) {
   return (
     <section
       aria-label="Portada"
@@ -160,6 +171,9 @@ function Gate({ familia, photosPath, onOpen }: { familia: [string, string]; phot
         // mientras está cerrada, InvitationChocolatada bloquea el scroll de
         // html y body.
         position: "fixed",
+        // Debajo del banner de demo (110). Al abrir la reemplaza un velo del
+        // mismo crema con el mismo z-index (ver abrir).
+        zIndex: 100,
         top: 0,
         left: 0,
         right: 0,
@@ -180,7 +194,10 @@ function Gate({ familia, photosPath, onOpen }: { familia: [string, string]; phot
           position: "absolute",
           left: "50%",
           bottom: 0,
-          transform: "translateX(-50%)",
+          transform: saliendo ? "translateX(-50%) scale(1.03)" : "translateX(-50%)",
+          transformOrigin: "50% 60%",
+          opacity: saliendo ? 0 : 1,
+          transition: `opacity ${SALIDA_MS}ms ease-in, transform ${SALIDA_MS}ms ease-in`,
           width: `min(100%, calc(100svh * ${INTRO_W} / ${INTRO_H}))`,
           aspectRatio: `${INTRO_W} / ${INTRO_H}`,
           containerType: "inline-size",
@@ -200,6 +217,7 @@ function Gate({ familia, photosPath, onOpen }: { familia: [string, string]; phot
         <button
           type="button"
           onClick={onOpen}
+          disabled={saliendo}
           style={{
             position: "absolute",
             top: "56%",
@@ -236,6 +254,17 @@ function Gate({ familia, photosPath, onOpen }: { familia: [string, string]; phot
 
 // ─── Reproductor (encima de la sección 1) ────────────────────────────────────
 
+// Apertura: la portada tarda SALIDA_MS en desvanecerse a crema y el velo crema
+// que tapa la invitación recién montada se va en VELO_MS (en total ~0,7s).
+const SALIDA_MS = 260;
+const VELO_MS = 460;
+// Lo más que se espera (desde el toque) a que las imágenes de arriba estén
+// decodificadas antes de sacar el velo (ver abrir). Con conexión lenta, pasado
+// este tiempo se abre igual y las imágenes aparecen al llegar.
+const ESPERA_IMAGENES_MS = 1000;
+// Imágenes que se ven apenas se abre la invitación.
+const IMAGENES_ARRIBA = ["seccion-1.png", "seccion-2.png"];
+
 const CHOCO_CSS = `
 @keyframes choco-spin { to { transform: rotate(360deg); } }
 @keyframes choco-wave { 0%, 100% { transform: scaleY(0.45); } 50% { transform: scaleY(1); } }
@@ -245,16 +274,18 @@ const CHOCO_CSS = `
 .choco-playing .choco-wave rect { animation: choco-wave 0.9s ease-in-out infinite; }
 .choco-player:focus-visible { outline: 2px solid ${RED}; outline-offset: 4px; border-radius: 12px; }
 /* Cielo estrellado del fondo verde (3 dic 2026; estrellas doradas con halo
-   desde el 4 dic 2026): ver Estrellas. Solo opacity y transform: van por el
-   compositor y no traban el scroll aunque sean muchas. */
+   y grupos desde el 4 dic 2026): ver Cielo. Titila cada GRUPO de estrellas
+   (opacity, por el compositor), no cada estrella. */
 @keyframes choco-titilar {
-  0%, 100% { opacity: 0.35; transform: scale(0.82); }
-  50% { opacity: 1; transform: scale(1); }
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
 }
-.choco-estrella {
+.choco-grupo {
   position: absolute;
+  inset: 0;
   animation: choco-titilar var(--dur) ease-in-out var(--delay) infinite;
 }
+.choco-estrella { position: absolute; }
 /* Halo: luz ámbar difuminada detrás de la estrella. Es un degradado radial,
    no un filter: blur(), que con muchas estrellas sería caro en el celular. */
 .choco-estrella-halo {
@@ -264,10 +295,48 @@ const CHOCO_CSS = `
   background: radial-gradient(circle, rgba(248, 213, 138, 0.55) 0%, rgba(240, 190, 100, 0.22) 32%, rgba(224, 166, 76, 0) 66%);
 }
 .choco-estrella svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* Fuera de pantalla no titila (ver Cielo). */
+.choco-cielo-quieto .choco-grupo { animation: none; opacity: 0.7; }
+/* Apertura (4 dic 2026): la portada se desvanece a crema (Gate, SALIDA_MS) y
+   la invitación aparece debajo de este velo crema, que se va en VELO_MS. */
+@keyframes choco-velo { from { opacity: 1; } to { opacity: 0; } }
+.choco-velo {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 430px;
+  background: ${INTRO_CREAM};
+  z-index: 100;
+  pointer-events: none;
+  animation: choco-velo ${VELO_MS}ms ease-out forwards;
+}
+/* Velo quieto mientras la invitación termina de montarse y pintarse detrás
+   (ver abrir). 0.999 y no 1: si fuera opaco del todo, el navegador no pintaría
+   lo que tapa y recién lo haría al empezar el fundido, salteándolo. */
+.choco-velo.choco-velo-quieto { animation: none; opacity: 0.999; }
+/* Aparición de cada sección al entrar en pantalla (4 dic 2026): ver Aparecer.
+   Al terminar queda en opacity 1 y transform none, que no crean contexto de
+   apilado ni bloque contenedor: el visor de fotos (fixed) y el sticky del
+   sobre siguen funcionando igual. */
+.choco-aparecer {
+  position: relative;
+  opacity: 0;
+  transform: translateY(26px);
+  transition: opacity 0.8s ease-out, transform 0.9s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.choco-aparecer.choco-visto { opacity: 1; transform: none; }
+.choco-aparecer.choco-sin-fundido { opacity: 1; transform: translateY(18px); transition: transform ${VELO_MS + 200}ms cubic-bezier(0.22, 0.61, 0.36, 1); }
+.choco-aparecer.choco-sin-fundido.choco-visto { transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .choco-disc, .choco-playing .choco-wave rect { animation: none; }
-  .choco-estrella { animation: none; opacity: 0.85; }
+  .choco-grupo { animation: none; opacity: 0.85; }
   .choco-pista, .choco-pista-icono::after { animation: none; }
+  .choco-velo { display: none; }
+  .choco-aparecer, .choco-aparecer.choco-sin-fundido { opacity: 1; transform: none; transition: none; }
 }
 `;
 
@@ -438,6 +507,19 @@ function ViniloFlotante({ src, visible }: { src: string; visible: boolean }) {
 // tres, centradas, así a los costados se ve algo más del verde con estrellas.
 const SECCION_ANCHO = "92%";
 
+// Proporción (ancho x alto) de las imágenes de sección, para reservarles el
+// lugar antes de que carguen (atributos width/height del <img>). Sin esto, las
+// diferidas (loading lazy) medían 0px al abrir: la página se corría al cargar
+// y todas las secciones "entraban en pantalla" de una, así que su animación
+// de aparición se gastaba sin que nadie la viera. Las del demo tienen casi la
+// misma proporción; al cargar manda la real.
+const PROPORCION: Record<string, [number, number]> = {
+  "seccion-1.png": [1366, 1933],
+  "seccion-2.png": [1366, 2043],
+  "seccion-3.png": [1439, 1101],
+  "final.png": [1366, 1128],
+};
+
 /**
  * Imagen de sección a ancho completo, alto natural (nunca recorta), a su
  * resolución completa (sin next/image, sin recompresión).
@@ -472,6 +554,8 @@ function ImagenSeccion({
       ref={ref}
       src={`${carpeta}/${file}`}
       alt={alt}
+      width={PROPORCION[file]?.[0]}
+      height={PROPORCION[file]?.[1]}
       draggable={false}
       loading={eager ? "eager" : "lazy"}
       onError={(e) => {
@@ -512,7 +596,8 @@ function Seccion1({
   }, [onVisible]);
   return (
     <section ref={ref} aria-label="Invitación a la Chocolatada Familiar" style={{ position: "relative", paddingBottom: 28 }}>
-      <style>{CHOCO_CSS}</style>
+      <Cielo estrellas={CIELOS.invitacion} />
+      <Aparecer sinFundido>
       <div style={{ width: SECCION_ANCHO, margin: "0 auto" }}>
         <ImagenSeccion
           file="seccion-1.png"
@@ -532,6 +617,7 @@ function Seccion1({
       >
         <Reproductor src={musicSrc} disponible={audioOk} />
       </div>
+      </Aparecer>
     </section>
   );
 }
@@ -539,6 +625,8 @@ function Seccion1({
 function Seccion2({ photosPath }: { photosPath: string }) {
   return (
     <section aria-label="Lo más importante es estar juntos" style={{ position: "relative" }}>
+      <Cielo estrellas={CIELOS.importante} />
+      <Aparecer>
       <div style={{ width: SECCION_ANCHO, margin: "0 auto" }}>
       <ImagenSeccion
         file="seccion-2.png"
@@ -546,6 +634,7 @@ function Seccion2({ photosPath }: { photosPath: string }) {
         alt="Lo más importante es estar juntos. Los meses pasan volando y la rutina muchas veces nos mantiene ocupados, pero hay algo que nunca debe cambiar: nuestras ganas de seguir siendo familia. Esto se trata de volver a escucharnos reír, darnos ese abrazo que quedó pendiente y recordar que, pase lo que pase, nos tenemos los unos a los otros."
       />
       </div>
+      </Aparecer>
     </section>
   );
 }
@@ -583,6 +672,8 @@ function Seccion3({ demo, photosPath }: { demo: boolean; photosPath: string }) {
   };
   return (
     <section aria-label="Ubicación" style={{ position: "relative", padding: `${SECTION_GAP} 0` }}>
+      <Cielo estrellas={CIELOS.ubicacion} />
+      <Aparecer>
       <div style={{ position: "relative", containerType: "inline-size", width: SECCION_ANCHO, margin: "0 auto" }}>
         <ImagenSeccion file="seccion-3.png" carpeta={photosPath} alt="La chocolatada será en Av. Las Palmeras 156" />
         <div
@@ -604,6 +695,7 @@ function Seccion3({ demo, photosPath }: { demo: boolean; photosPath: string }) {
           </a>
         </div>
       </div>
+      </Aparecer>
     </section>
   );
 }
@@ -1130,6 +1222,8 @@ function Seccion4({ photosPath }: { photosPath: string }) {
           boxSizing: "border-box",
         }}
       >
+      <Cielo estrellas={CIELOS.sobre} />
+      <Aparecer>
       <h2
         style={{
           margin: "0 0 4px",
@@ -1232,6 +1326,7 @@ function Seccion4({ photosPath }: { photosPath: string }) {
           }}
         />
       </div>
+      </Aparecer>
       </div>
 
       {visor !== null && fotosOk.length > 0 && (
@@ -1494,6 +1589,8 @@ function SeccionFecha({ photosPath, familia }: { photosPath: string; familia: [s
 
   return (
     <section aria-label="La fecha se acerca" style={{ position: "relative", padding: `${SECTION_GAP} 0` }}>
+      <Cielo estrellas={CIELOS.fecha} />
+      <Aparecer>
       {/* Tarjeta al 89% del ancho, centrada: el verde (con las estrellas)
           queda como paspartú a los costados (4 dic 2026; antes ocupaba todo
           el ancho). Todo lo de encima va en cqw de esta caja y escala con ella. */}
@@ -1604,6 +1701,7 @@ function SeccionFecha({ photosPath, familia }: { photosPath: string; familia: [s
           </span>
         </a>
       </div>
+      </Aparecer>
     </section>
   );
 }
@@ -1620,24 +1718,42 @@ function SeccionFinal() {
       aria-label="Felices Fiestas"
       style={{ position: "relative", padding: `calc(${SECTION_GAP} * 1.5) 0 calc(${SECTION_GAP} * 2)` }}
     >
-      <div style={{ width: "min(66%, 300px)", margin: "0 auto" }}>
+      <Cielo estrellas={CIELOS.final} abajo={false} />
+      <Aparecer style={{ width: "min(66%, 300px)", margin: "0 auto" }}>
         <ImagenSeccion file="final.png" alt="Felices Fiestas" />
-      </div>
+      </Aparecer>
     </section>
   );
 }
 
-// ─── Estrellas del fondo (3 dic 2026) ────────────────────────────────────────
-// Capa absoluta detrás de todas las secciones (que no tienen fondo propio: el
-// verde lo pone el contenedor), así las estrellas solo se ven donde se ve el
-// verde. CSS puro: cada estrella titila con opacity + scale (compositor), con
-// su propia duración y retardo (variables --dur / --delay). Posiciones fijas
-// salidas de un PRNG con semilla: con Math.random() el HTML del servidor no
-// coincidiría con el del navegador.
+// ─── Estrellas del fondo (3 dic 2026; un cielo por sección desde el 4 dic) ──
+// Cada sección lleva su propio Cielo: una capa absoluta detrás de su contenido
+// (las secciones no tienen fondo propio: el verde lo pone el contenedor), así
+// las estrellas solo se ven donde se ve el verde. Hasta el 4 dic 2026 había UNA
+// capa para toda la página con posiciones en % de su alto: cuando el sobre
+// sacaba su tramo de scroll (colapsar), la página se achicaba ~70svh y todas
+// las estrellas se corrían de golpe. Con una capa por sección no se mueven, y
+// la del sobre va dentro de su bloque fijo, así queda quieta con él.
+//
+// Titilan por GRUPOS (4 dic 2026): las estrellas de cada sección se reparten
+// al azar en GRUPOS_POR_CIELO capas, y cada capa titila (solo opacity) con su
+// propia duración y retardo. Como las estrellas de un grupo quedan dispersas,
+// no se nota que van juntas, y además cada una tiene su brillo base. Antes
+// titilaba cada estrella por separado: medido con la CPU 4x más lenta, con
+// ~94 estrellas animándose a la vez el scroll iba a ~20 fps (en cada cuadro el
+// navegador recalcula todas las animaciones activas; el sobre y el perrito
+// piden un cuadro por cada movimiento del scroll), y con las mismas estrellas
+// en 7 grupos, a casi lo mismo que sin estrellas.
+//
+// Posiciones fijas salidas de un PRNG con semilla: con Math.random() el HTML
+// del servidor no coincidiría con el del navegador.
 
-// 4 dic 2026: de 100 a 170, con tres tamaños (muchas chicas, algunas medianas
-// y pocas grandes).
-const ESTRELLAS_CANTIDAD = 170;
+// Estrellas por cada "cuadrado" de ancho x ancho de verde a la vista: a 412px
+// es una cada ~3.400 px² (antes, una cada ~8.000).
+const ESTRELLAS_POR_CUADRADO = 50;
+
+// Grupos que titilan por separado en cada sección (ver arriba).
+const GRUPOS_POR_CIELO = 7;
 
 // Estrella de 5 puntas en un viewBox de 100: polígono con trazo grueso y
 // esquinas redondeadas (stroke-linejoin: round), así las puntas son suaves.
@@ -1658,73 +1774,245 @@ function prng(semilla: number) {
   };
 }
 
-const ESTRELLAS = (() => {
-  const r = prng(20261220);
-  return Array.from({ length: ESTRELLAS_CANTIDAD }, (_, i) => {
+type Estrella = { top: number; left: number; size: number; halo: boolean; giro: number; brillo: number };
+type Grupo = { dur: number; delay: number; estrellas: Estrella[] };
+
+/** Rectángulo [x0, x1, y0, y1] en unidades del ancho de la sección. */
+type Zona = [number, number, number, number];
+
+/**
+ * Estrellas al azar para una sección cuyo alto es ~`aspecto` veces su ancho.
+ *
+ * `tapado`: la parte opaca de la imagen de la sección, donde una estrella no
+ * se vería nunca. Ahí no se pone ninguna: cada estrella animada cuesta (ver
+ * Cielo), y antes ~la mitad titilaba debajo de las imágenes.
+ *
+ * Reparto por "mejor candidato" (Mitchell): de 5 puntos al azar se queda con
+ * el más lejano de los ya puestos. Queda disperso y natural: ni cuadrícula
+ * (antes iban en franjas parejas a lo alto) ni grumos.
+ *
+ * Tamaños mezclados: 48% chicas (4,5-8px), 37% medianas (9-14px) y 15%
+ * grandes (16-25px). Las chicas van SIN halo: son la mitad y a ese tamaño el
+ * halo casi no se nota, así la página pinta bastante menos.
+ *
+ * Cada estrella cae en un grupo al azar; cada grupo titila con su ritmo
+ * (1,8-6s) y su retardo.
+ */
+function crearCielo(semilla: number, aspecto: number, tapado?: Zona): Grupo[] {
+  const r = prng(semilla);
+  const puestas: [number, number][] = [];
+  const dentro = (x: number, y: number) =>
+    !!tapado && x > tapado[0] && x < tapado[1] && y > tapado[2] && y < tapado[3];
+  const libre = aspecto - (tapado ? (tapado[1] - tapado[0]) * (tapado[3] - tapado[2]) : 0);
+  const grupos: Grupo[] = Array.from({ length: GRUPOS_POR_CIELO }, () => ({
+    dur: 1.8 + r() * 4.2,
+    delay: -r() * 6,
+    estrellas: [],
+  }));
+  for (let n = Math.round(ESTRELLAS_POR_CUADRADO * libre); n > 0; n--) {
+    let mejor: [number, number] = [0, 0];
+    let lejos = -1;
+    for (let k = 0; k < 5; k++) {
+      let x = r();
+      let y = r() * aspecto;
+      while (dentro(x, y)) {
+        x = r();
+        y = r() * aspecto;
+      }
+      let d = Infinity;
+      for (const [px, py] of puestas) d = Math.min(d, (px - x) ** 2 + (py - y) ** 2);
+      if (d > lejos) {
+        lejos = d;
+        mejor = [x, y];
+      }
+    }
+    puestas.push(mejor);
     const t = r();
-    // 65% chicas (6-9px), 27% medianas (10-14px), 8% grandes (16-22px).
-    const size = t < 0.65 ? 6 + r() * 3 : t < 0.92 ? 10 + r() * 4 : 16 + r() * 6;
-    return {
-      // Repartidas a lo alto en franjas parejas (con algo de azar dentro de
-      // cada franja) para que no se amontonen.
-      top: ((i + r()) / ESTRELLAS_CANTIDAD) * 100,
-      left: 2 + r() * 96,
+    const size = t < 0.48 ? 4.5 + r() * 3.5 : t < 0.85 ? 9 + r() * 5 : 16 + r() * 9;
+    grupos[Math.floor(r() * GRUPOS_POR_CIELO)].estrellas.push({
+      left: 1 + mejor[0] * 96,
+      top: (mejor[1] / aspecto) * 100,
       size,
+      halo: size >= 9,
       // Un leve giro distinto para cada una, así no se ven todas iguales.
       giro: Math.round(r() * 30 - 15),
-      dur: 2.2 + r() * 3.2,
-      delay: -r() * 5,
-    };
-  });
-})();
+      // Brillo base propio, así dentro de un grupo tampoco son todas iguales.
+      brillo: 0.6 + r() * 0.4,
+    });
+  }
+  return grupos;
+}
 
-function Estrellas() {
+// Un cielo por sección, con su semilla, la proporción alto/ancho de la
+// sección medida a 390-412px (la del sobre es la de su bloque fijo, una
+// pantalla) y la zona tapada por su imagen. La zona sale de la parte opaca de
+// cada PNG (medida el 4 dic 2026: filas y columnas opacas en más del 80%),
+// pasada a la sección (imagen al 92% del ancho, centrada; padding de 10vw
+// arriba en la 3 y la fecha) y achicada ~3% por lado para que no queden
+// huecos sin estrellas en los bordes irregulares. Si cambian las imágenes o
+// los altos de las secciones, volver a medir.
+const CIELOS = {
+  invitacion: crearCielo(11, 1.58, [0.156, 0.843, 0.12, 1.27]),
+  importante: crearCielo(22, 1.38, [0.152, 0.867, 0.09, 1.27]),
+  ubicacion: crearCielo(33, 0.9, [0.16, 0.84, 0.24, 0.74]),
+  sobre: crearCielo(44, 2.2),
+  fecha: crearCielo(55, 1.43, [0.085, 0.915, 0.13, 1.3]),
+  final: crearCielo(66, 0.9),
+};
+
+/** Estrella y degradado dorado, definidos UNA vez; cada estrella los usa con <use>. */
+function EstrellaDefs() {
+  return (
+    <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: "absolute" }}>
+      <defs>
+        <radialGradient id="choco-oro" cx="50%" cy="46%" r="58%">
+          <stop offset="0%" stopColor="#FFF4D6" />
+          <stop offset="38%" stopColor="#F8D58A" />
+          <stop offset="100%" stopColor={AMBAR} />
+        </radialGradient>
+        <symbol id="choco-estrella" viewBox="0 0 100 100">
+          <polygon
+            points={ESTRELLA_PUNTOS}
+            fill="url(#choco-oro)"
+            stroke="url(#choco-oro)"
+            strokeWidth="9"
+            strokeLinejoin="round"
+          />
+        </symbol>
+      </defs>
+    </svg>
+  );
+}
+
+// Lo que el cielo se sale por arriba y por abajo de su sección, para que el
+// halo de una estrella pegada al borde no quede cortado en seco (se mete en la
+// sección vecina). A los costados recorta en el borde, así no hay scroll
+// horizontal.
+const CIELO_SANGRADO = 60;
+
+/**
+ * Capa de estrellas detrás del contenido de una sección. Va primera en la
+ * sección (absoluta, sin z-index) y el contenido va después dentro de un
+ * elemento posicionado (Aparecer), así queda encima.
+ * `abajo={false}` en la última sección: si se saliera por abajo de la página,
+ * agrandaría el scroll.
+ *
+ * Solo titila mientras la sección está en pantalla (o a menos de media
+ * pantalla): fuera de ella lleva la clase choco-cielo-quieto, sin animación
+ * (cada animación activa cuesta en cada cuadro, aunque no se vea).
+ */
+function Cielo({ estrellas: grupos, abajo = true }: { estrellas: Grupo[]; abajo?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([e]) => el.classList.toggle("choco-cielo-quieto", !e.isIntersecting),
+      { rootMargin: "50% 0px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
     <div
+      ref={ref}
+      className="choco-cielo choco-cielo-quieto"
       aria-hidden="true"
-      style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", zIndex: 0 }}
+      style={{
+        position: "absolute",
+        left: 0,
+        right: 0,
+        top: -CIELO_SANGRADO,
+        bottom: abajo ? -CIELO_SANGRADO : 0,
+        overflow: "hidden",
+        pointerEvents: "none",
+      }}
     >
-      {/* La estrella y su degradado se definen una sola vez; cada estrella es
-          un <use> que la reutiliza. */}
-      <svg width="0" height="0" style={{ position: "absolute" }} focusable="false">
-        <defs>
-          <radialGradient id="choco-oro" cx="50%" cy="46%" r="58%">
-            <stop offset="0%" stopColor="#FFF4D6" />
-            <stop offset="38%" stopColor="#F8D58A" />
-            <stop offset="100%" stopColor={AMBAR} />
-          </radialGradient>
-          <symbol id="choco-estrella" viewBox="0 0 100 100">
-            <polygon
-              points={ESTRELLA_PUNTOS}
-              fill="url(#choco-oro)"
-              stroke="url(#choco-oro)"
-              strokeWidth="9"
-              strokeLinejoin="round"
-            />
-          </symbol>
-        </defs>
-      </svg>
-      {ESTRELLAS.map((e, i) => (
-        <span
-          key={i}
-          className="choco-estrella"
-          style={
-            {
-              top: `${e.top.toFixed(2)}%`,
-              left: `${e.left.toFixed(2)}%`,
-              width: `${e.size.toFixed(1)}px`,
-              height: `${e.size.toFixed(1)}px`,
-              "--dur": `${e.dur.toFixed(2)}s`,
-              "--delay": `${e.delay.toFixed(2)}s`,
-            } as React.CSSProperties
-          }
-        >
-          <span className="choco-estrella-halo" />
-          <svg viewBox="0 0 100 100" style={{ transform: `rotate(${e.giro}deg)` }}>
-            <use href="#choco-estrella" />
-          </svg>
-        </span>
-      ))}
+      <div style={{ position: "absolute", left: 0, right: 0, top: CIELO_SANGRADO, bottom: abajo ? CIELO_SANGRADO : 0 }}>
+        {grupos.map((g, k) => (
+          <div
+            key={k}
+            className="choco-grupo"
+            style={{ "--dur": `${g.dur.toFixed(2)}s`, "--delay": `${g.delay.toFixed(2)}s` } as React.CSSProperties}
+          >
+            {g.estrellas.map((e, i) => (
+              <span
+                key={i}
+                className="choco-estrella"
+                style={{
+                  top: `${e.top.toFixed(2)}%`,
+                  left: `${e.left.toFixed(2)}%`,
+                  width: `${e.size.toFixed(1)}px`,
+                  height: `${e.size.toFixed(1)}px`,
+                  opacity: e.brillo.toFixed(2),
+                }}
+              >
+                {e.halo && <span className="choco-estrella-halo" />}
+                <svg viewBox="0 0 100 100" style={{ transform: `rotate(${e.giro}deg)` }}>
+                  <use href="#choco-estrella" />
+                </svg>
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Aparición de secciones (4 dic 2026) ─────────────────────────────────────
+
+/**
+ * Fundido + subida de 26px cuando el contenido entra en pantalla, una sola vez
+ * (IntersectionObserver). Envuelve el CONTENIDO de la sección, no la sección:
+ * el cielo queda quieto detrás, y en el sobre va DENTRO del bloque fijo (si
+ * envolviera la sección, el sticky quedaría atado al envoltorio y no se
+ * fijaría nunca). Al terminar dispara un scroll sintético para que el sobre y
+ * el perrito vuelvan a medir: si midieron durante la subida, quedaron 26px
+ * corridos. Con "reducir movimiento" aparece sin animación (CHOCO_CSS).
+ */
+function Aparecer({
+  children,
+  style,
+  sinFundido = false,
+}: {
+  children: React.ReactNode;
+  style?: React.CSSProperties;
+  /**
+   * Solo la subida, sin fundido: para la sección 1, que aparece al abrir la
+   * invitación y ya se descubre con el velo crema. Con fundido propio además,
+   * debajo del velo se veía un instante el verde vacío y la apertura se
+   * alargaba (~1,4s).
+   */
+  sinFundido?: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visto, setVisto] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entradas) => {
+        if (entradas.some((e) => e.isIntersecting)) {
+          setVisto(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "0px 0px -8% 0px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div
+      ref={ref}
+      className={`choco-aparecer${sinFundido ? " choco-sin-fundido" : ""}${visto ? " choco-visto" : ""}`}
+      style={style}
+      onTransitionEnd={(e) => {
+        if (e.target === e.currentTarget && e.propertyName === "transform") window.dispatchEvent(new Event("scroll"));
+      }}
+    >
+      {children}
     </div>
   );
 }
@@ -1755,6 +2043,12 @@ export default function InvitationChocolatada({
   familia?: [string, string];
 }) {
   const [opened, setOpened] = useState(false);
+  // La invitación se monta detrás de la portada ya desvanecida (ver abrir);
+  // opened llega después, al sacar la portada.
+  const [montada, setMontada] = useState(false);
+  const [saliendo, setSaliendo] = useState(false);
+  const [velo, setVelo] = useState(false);
+  const imagenesListas = useRef<Promise<unknown> | null>(null);
   const [audioOk, setAudioOk] = useState(false);
   const [seccion1Visible, setSeccion1Visible] = useState(true);
   const alVerSeccion1 = useCallback((v: boolean) => setSeccion1Visible(v), []);
@@ -1762,8 +2056,40 @@ export default function InvitationChocolatada({
   // Al tocar "Abrir invitación" (y no antes: entrar a la página no descarga la
   // canción) se comprueba que el audio exista y se empieza a precargar en
   // segundo plano. No suena solo: recién al tocar el vinilo.
+  //
+  // Apertura (4 dic 2026; antes era un corte seco), en tres pasos sin nada
+  // pesado mientras algo se mueve:
+  //   1. la imagen de la portada se desvanece al crema de su fondo (SALIDA_MS);
+  //   2. con la pantalla ya crema, la portada se cambia por un velo del mismo
+  //      crema, quieto, y se monta la invitación debajo (es el trabajo pesado:
+  //      ~80ms, ~350ms con la CPU 4x más lenta; se ve como un instante de crema);
+  //   3. cuando las imágenes de arriba ya están decodificadas (o pasó
+  //      ESPERA_IMAGENES_MS) y dos cuadros después de montar (ver el efecto de
+  //      abajo), el velo se desvanece en VELO_MS, mientras la sección 1 sube
+  //      con su Aparecer.
+  // Probado: montando durante el fundido, el fundido se congelaba ~280ms; y
+  // si el velo recién aparecía para desvanecerse, el navegador tenía que
+  // pintar (y decodificar las imágenes de 1366px) toda la invitación en ese
+  // momento y el fundido se salteaba: crema y, de golpe, la invitación. Por eso se piden y decodifican al tocar, en paralelo
+  // con el fundido. Con "reducir movimiento" abre directo.
   const abrir = () => {
-    setOpened(true);
+    if (saliendo) return;
+    const decodificar = IMAGENES_ARRIBA.map((file) => {
+      const img = new window.Image();
+      img.src = `${photosPath}/${file}`;
+      return img.decode().catch(() => {});
+    });
+    imagenesListas.current = Promise.race([
+      Promise.all(decodificar),
+      new Promise((listo) => window.setTimeout(listo, ESPERA_IMAGENES_MS)),
+    ]);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setMontada(true);
+      setOpened(true);
+    } else {
+      setSaliendo(true);
+      window.setTimeout(() => setMontada(true), SALIDA_MS);
+    }
     fetch(musicSrc, { method: "HEAD" })
       .then((r) => {
         const tipo = r.headers.get("content-type") ?? "";
@@ -1774,6 +2100,26 @@ export default function InvitationChocolatada({
       })
       .catch(() => {});
   };
+
+  // Paso 3 de la apertura: con la invitación ya montada y pintada.
+  useEffect(() => {
+    if (!montada || opened) return;
+    let id = 0;
+    let vigente = true;
+    (imagenesListas.current ?? Promise.resolve()).then(() => {
+      if (!vigente) return;
+      id = requestAnimationFrame(() => {
+        id = requestAnimationFrame(() => {
+          setVelo(true);
+          setOpened(true);
+        });
+      });
+    });
+    return () => {
+      vigente = false;
+      cancelAnimationFrame(id);
+    };
+  }, [montada, opened]);
 
   // Con la portada cerrada no hay scroll; al abrir, el scroll continuo
   // empieza desde la sección 1 (seccion-1.png).
@@ -1816,13 +2162,14 @@ export default function InvitationChocolatada({
         width: "100%",
         maxWidth: 430,
         margin: "0 auto",
-        background: opened ? SECTION_GREEN : CREAM,
+        background: montada ? SECTION_GREEN : CREAM,
       }}
     >
+      <style>{CHOCO_CSS}</style>
       {demo && <DemoBanner />}
-      {opened ? (
+      {montada && (
         <>
-          <Estrellas />
+          <EstrellaDefs />
           <Seccion1 photosPath={photosPath} musicSrc={musicSrc} audioOk={audioOk} onVisible={alVerSeccion1} />
           <Seccion2 photosPath={photosPath} />
           <Seccion3 demo={demo} photosPath={photosPath} />
@@ -1831,8 +2178,15 @@ export default function InvitationChocolatada({
           <SeccionFinal />
           {audioOk && <ViniloFlotante src={musicSrc} visible={!seccion1Visible} />}
         </>
-      ) : (
-        <Gate familia={familia} photosPath={photosPath} onOpen={abrir} />
+      )}
+      {!montada && <Gate familia={familia} photosPath={photosPath} saliendo={saliendo} onOpen={abrir} />}
+      {/* El mismo elemento pasa de quieto a desvanecerse (ver abrir). */}
+      {montada && (!opened || velo) && (
+        <div
+          className={opened ? "choco-velo" : "choco-velo choco-velo-quieto"}
+          aria-hidden="true"
+          onAnimationEnd={() => setVelo(false)}
+        />
       )}
     </div>
   );
