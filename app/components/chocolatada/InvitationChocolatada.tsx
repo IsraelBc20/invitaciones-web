@@ -7,8 +7,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { precargarMusica, useMusic } from "@/app/components/shared/useMusic";
-import { ChevronLeft, ChevronRight, Snowflake, X, ZoomIn } from "lucide-react";
+import { ChevronLeft, ChevronRight, Images, Snowflake, X, ZoomIn } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
 import { venueFor, VENUE_FAM_BARRIENTOS } from "@/lib/venue";
 
@@ -23,19 +24,19 @@ const GREEN_DARK = "#1B3A2B";
 const RED = "#C62828";
 const GOLD = "#C9A04C";
 // Crema de las ondas, el centro del disco y el texto del reproductor.
-const FRAME = "#FFF5EA";
+export const FRAME = "#FFF5EA";
 // Verde detrás de las imágenes de sección: asoma por los bordes transparentes
 // de seccion-1.png y seccion-2.png.
-const SECTION_GREEN = "#163E33";
+export const SECTION_GREEN = "#163E33";
 // Estrellas que titilan sobre el fondo verde.
 const AMBAR = "#E0A64C";
 // Franja verde entre una sección de imagen y la siguiente (3 dic 2026: criterio
 // para todas las secciones de imagen desde la 3 en adelante).
 const SECTION_GAP = "clamp(32px, 10vw, 48px)";
 
-const TITLE_FONT = '"ClickerScript", cursive';
-const BUTTON_FONT = '"Lathusca", "ClickerScript", serif';
-const SERIF_FONT = '"Cormorant Garamond", Georgia, serif';
+export const TITLE_FONT = '"ClickerScript", cursive';
+export const BUTTON_FONT = '"Lathusca", "ClickerScript", serif';
+export const SERIF_FONT = '"Cormorant Garamond", Georgia, serif';
 const THEPHIR_FONT = '"Thephir", "Cormorant Garamond", serif';
 
 // Portada (3 dic 2026): intro.png es la portada completa sin el botón
@@ -268,7 +269,7 @@ const ESPERA_IMAGENES_MS = 1000;
 // Imágenes que se ven apenas se abre la invitación.
 const IMAGENES_ARRIBA = ["seccion-1.png", "seccion-2.png"];
 
-const CHOCO_CSS = `
+export const CHOCO_CSS = `
 @keyframes choco-spin { to { transform: rotate(360deg); } }
 @keyframes choco-wave { 0%, 100% { transform: scaleY(0.45); } 50% { transform: scaleY(1); } }
 .choco-disc { animation: choco-spin 3.2s linear infinite; animation-play-state: paused; }
@@ -334,6 +335,11 @@ const CHOCO_CSS = `
 .choco-aparecer.choco-visto { opacity: 1; transform: none; }
 .choco-aparecer.choco-sin-fundido { opacity: 1; transform: translateY(18px); transition: transform ${VELO_MS + 200}ms cubic-bezier(0.22, 0.61, 0.36, 1); }
 .choco-aparecer.choco-sin-fundido.choco-visto { transform: none; }
+/* Botón "Mira nuestros recuerdos" (4 dic 2026). */
+.choco-boton-recuerdos { transition: transform 0.2s ease, background-color 0.2s ease; }
+.choco-boton-recuerdos:hover { background-color: #1d4d40 !important; transform: translateY(-1px); }
+.choco-boton-recuerdos:active { transform: scale(0.97); }
+.choco-boton-recuerdos:focus-visible { outline: 2px solid ${FRAME}; outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) {
   .choco-disc, .choco-playing .choco-wave rect { animation: none; }
   .choco-grupo { animation: none; opacity: 0.85; }
@@ -736,13 +742,18 @@ function Seccion3({ demo, photosPath }: { demo: boolean; photosPath: string }) {
 // El marco y las fotos salen de photosPath: la ruta cliente pasa
 // /chocolatada/fam-barrientos; la demo usa /chocolatada-demo/photos, donde
 // todavía no hay fotos: ahí se ven recuadros "Foto de ejemplo" hasta que se
-// copien foto1..foto4 (y fondo-foto.png) con esos nombres.
+// copien foto1..foto5 (y fondo-foto.png) con esos nombres.
 
 const SOBRE_W = 340;
 const SOBRE_H = 383;
 const FRENTE = { x: -4, y: 165, w: 343, h: 218 };
 
-const POSTALES = ["foto1.png", "foto2.png", "foto3.png", "foto4.png"];
+// 4 dic 2026: pasaron de 4 a 5 (foto5.png). Todo lo de abajo (alto de la
+// tira, escenario, recorrido) se calcula con la cantidad: para agregar otra,
+// sumarla acá y revisar TRAMO_SCROLL. Cada postal más alarga el escenario, y
+// como título + escenario tienen que caber en una pantalla, el sobre se
+// achica (a 390x844: 328px de ancho con 4, 274px con 5).
+const POSTALES = ["foto1.png", "foto2.png", "foto3.png", "foto4.png", "foto5.png"];
 const MARCO_RATIO = 768 / 998; // fondo-foto.png
 // Hueco para la foto dentro del marco, en % del marco: deja libre el
 // troquelado (~50-75px del PNG) y tiene la proporción de las fotos (~1,37).
@@ -777,9 +788,10 @@ const TIRA_RECORRIDO = TIRA_TOP_INICIO - TIRA_TOP_FINAL;
 const u = (px: number) => `${((px / SOBRE_W) * 100).toFixed(4)}cqw`;
 
 // Scroll atado (3 dic 2026): mientras se recorre TRAMO_SCROLL, el bloque del
-// sobre queda fijo (sticky) y la tira sube de 0 a 1. Con 70svh la tira (que
-// recorre ~610-670px) avanza casi lo mismo que el dedo: ni brusco ni lento.
-const TRAMO_SCROLL = "70svh";
+// sobre queda fijo (sticky) y la tira sube de 0 a 1. Con 4 postales eran
+// 70svh; con 5 (4 dic 2026), 85svh: cada postal tiene el mismo tramo de dedo
+// que antes y la tira (que recorre ~640-700px) no va más brusca.
+const TRAMO_SCROLL = "85svh";
 // Lo que ocupa el título arriba del escenario; el escenario se achica para
 // que título + escenario quepan en una pantalla mientras está fijo.
 const TITULO_ALTO = "72px";
@@ -1199,7 +1211,7 @@ function VisorFotos({ fotos, inicio, onCerrar }: { fotos: string[]; inicio: numb
   );
 }
 
-function Seccion4({ photosPath }: { photosPath: string }) {
+function Seccion4({ photosPath, recuerdosHref }: { photosPath: string; recuerdosHref?: string }) {
   const seccionRef = useRef<HTMLElement>(null);
   const bloqueRef = useRef<HTMLDivElement>(null);
   const tiraRef = useRef<HTMLDivElement>(null);
@@ -1215,6 +1227,7 @@ function Seccion4({ photosPath }: { photosPath: string }) {
   const capa: React.CSSProperties = { position: "absolute", display: "block", height: "auto", pointerEvents: "none" };
 
   return (
+    <>
     <section
       ref={seccionRef}
       aria-label="Nuestros recuerdos"
@@ -1349,6 +1362,57 @@ function Seccion4({ photosPath }: { photosPath: string }) {
         <VisorFotos fotos={fotosOk} inicio={visor} onCerrar={() => setVisor(null)} />
       )}
     </section>
+    {recuerdosHref && <BotonRecuerdos href={recuerdosHref} />}
+    </>
+  );
+}
+
+// ─── Botón "Mira nuestros recuerdos" (4 dic 2026) ────────────────────────────
+// Al final del sobre, FUERA de su <section>: la sección mide exactamente su
+// bloque fijo + el tramo de scroll (y después colapsar() la deja del alto del
+// bloque), así que no le cabe nada más adentro. Lleva su propio cielo.
+// Solo aparece si la invitación pasa recuerdosHref (hoy, la Fam. Barrientos):
+// la demo no tiene galería de recuerdos.
+// El fondo de la página es el mismo verde del botón: se distingue por el borde
+// crema y la sombra. "MIRA NUESTROS RECUERDOS" no tiene tildes, así que va en
+// Lathusca como "CONFIRMAR ASISTENCIA" (la versión demo de la fuente no trae
+// letras con tilde, ver ConTilde).
+// id="recuerdos": al volver desde la galería (/…#recuerdos) la invitación se
+// abre sola y baja hasta acá (ver el componente principal).
+
+function BotonRecuerdos({ href }: { href: string }) {
+  return (
+    <div
+      id="recuerdos"
+      style={{ position: "relative", padding: `${SECTION_GAP} 16px 0`, textAlign: "center" }}
+    >
+      <Cielo estrellas={CIELOS.recuerdos} />
+      <Aparecer>
+        <Link
+          href={href}
+          className="choco-boton-recuerdos"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 10,
+            padding: "14px 26px",
+            borderRadius: 999,
+            background: SECTION_GREEN,
+            border: `1.5px solid ${FRAME}`,
+            boxShadow: "0 0 0 4px rgba(255, 245, 234, 0.12), 0 8px 22px rgba(0, 0, 0, 0.35)",
+            color: FRAME,
+            fontFamily: BUTTON_FONT,
+            fontSize: "clamp(14px, 4vw, 17px)",
+            letterSpacing: "0.06em",
+            textDecoration: "none",
+            whiteSpace: "nowrap",
+          }}
+        >
+          <Images size={20} aria-hidden="true" />
+          MIRA NUESTROS RECUERDOS
+        </Link>
+      </Aparecer>
+    </div>
   );
 }
 
@@ -1770,7 +1834,7 @@ function SeccionFinal() {
 // (las secciones no tienen fondo propio: el verde lo pone el contenedor), así
 // las estrellas solo se ven donde se ve el verde. Hasta el 4 dic 2026 había UNA
 // capa para toda la página con posiciones en % de su alto: cuando el sobre
-// sacaba su tramo de scroll (colapsar), la página se achicaba ~70svh y todas
+// sacaba su tramo de scroll (colapsar), la página se achicaba ese tramo y todas
 // las estrellas se corrían de golpe. Con una capa por sección no se mueven, y
 // la del sobre va dentro de su bloque fijo, así queda quieta con él.
 //
@@ -1814,7 +1878,7 @@ function prng(semilla: number) {
 }
 
 type Estrella = { top: number; left: number; size: number; halo: boolean; giro: number; brillo: number };
-type Grupo = { dur: number; delay: number; estrellas: Estrella[] };
+export type Grupo = { dur: number; delay: number; estrellas: Estrella[] };
 
 /** Rectángulo [x0, x1, y0, y1] en unidades del ancho de la sección. */
 type Zona = [number, number, number, number];
@@ -1837,7 +1901,7 @@ type Zona = [number, number, number, number];
  * Cada estrella cae en un grupo al azar; cada grupo titila con su ritmo
  * (1,8-6s) y su retardo.
  */
-function crearCielo(semilla: number, aspecto: number, tapado?: Zona): Grupo[] {
+export function crearCielo(semilla: number, aspecto: number, tapado?: Zona): Grupo[] {
   const r = prng(semilla);
   const puestas: [number, number][] = [];
   const dentro = (x: number, y: number) =>
@@ -1897,10 +1961,12 @@ const CIELOS = {
   sobre: crearCielo(44, 2.2),
   fecha: crearCielo(55, 1.43, [0.085, 0.915, 0.13, 1.3]),
   final: crearCielo(66, 0.9),
+  // Franja del botón "Mira nuestros recuerdos" (solo clientes con galería).
+  recuerdos: crearCielo(77, 0.24),
 };
 
 /** Estrella y degradado dorado, definidos UNA vez; cada estrella los usa con <use>. */
-function EstrellaDefs() {
+export function EstrellaDefs() {
   return (
     <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: "absolute" }}>
       <defs>
@@ -1940,7 +2006,7 @@ const CIELO_SANGRADO = 60;
  * pantalla): fuera de ella lleva la clase choco-cielo-quieto, sin animación
  * (cada animación activa cuesta en cada cuadro, aunque no se vea).
  */
-function Cielo({ estrellas: grupos, abajo = true }: { estrellas: Grupo[]; abajo?: boolean }) {
+export function Cielo({ estrellas: grupos, abajo = true }: { estrellas: Grupo[]; abajo?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -2066,6 +2132,7 @@ export default function InvitationChocolatada({
   evento = EVENTO_DEMO,
   confirmar,
   introBotonTop = "56%",
+  recuerdosHref,
 }: {
   demo?: boolean;
   /**
@@ -2097,6 +2164,11 @@ export default function InvitationChocolatada({
    * prueba (lo que usa la demo).
    */
   confirmar?: ConfirmarChocolatada;
+  /**
+   * Galería de recuerdos de la familia (4 dic 2026). Con ella, el sobre lleva
+   * debajo el botón "Mira nuestros recuerdos". La demo no la pasa.
+   */
+  recuerdosHref?: string;
 }) {
   const [opened, setOpened] = useState(false);
   // La invitación se monta detrás de la portada ya desvanecida (ver abrir);
@@ -2157,6 +2229,26 @@ export default function InvitationChocolatada({
       .catch(() => {});
   };
 
+  // Volver desde la galería de recuerdos (4 dic 2026): su botón lleva a
+  // /…#recuerdos. Ahí la invitación se abre sola (sin tener que tocar la
+  // portada otra vez) y, ya abierta, baja hasta el botón de los recuerdos (ver
+  // el efecto de opened). El hash se borra para que recargar la página
+  // vuelva a mostrar la portada.
+  const volverARecuerdos = useRef(false);
+  useEffect(() => {
+    if (!recuerdosHref || window.location.hash !== "#recuerdos") return;
+    // En el cuadro siguiente: abrir cambia estado, y no se hace en el cuerpo
+    // del efecto (además, en desarrollo el efecto corre dos veces).
+    const id = requestAnimationFrame(() => {
+      volverARecuerdos.current = true;
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      abrir();
+    });
+    return () => cancelAnimationFrame(id);
+    // Solo al montar: abrir cambia en cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Paso 3 de la apertura: con la invitación ya montada y pintada.
   useEffect(() => {
     if (!montada || opened) return;
@@ -2184,6 +2276,10 @@ export default function InvitationChocolatada({
     const body = document.body;
     if (opened) {
       window.scrollTo(0, 0);
+      if (volverARecuerdos.current) {
+        volverARecuerdos.current = false;
+        document.getElementById("recuerdos")?.scrollIntoView({ block: "center" });
+      }
       // globals.css pone overflow-x: hidden en body, y eso lo vuelve un
       // contenedor de scroll: el position: sticky de la sección 4 quedaba
       // pegado al body (que no scrollea) y no se fijaba nunca. clip recorta
@@ -2229,7 +2325,7 @@ export default function InvitationChocolatada({
           <Seccion1 photosPath={photosPath} hora={evento.hora} musicSrc={musicSrc} audioOk={audioOk} onVisible={alVerSeccion1} />
           <Seccion2 photosPath={photosPath} />
           <Seccion3 demo={demo} photosPath={photosPath} />
-          <Seccion4 photosPath={photosPath} />
+          <Seccion4 photosPath={photosPath} recuerdosHref={recuerdosHref} />
           <SeccionFecha photosPath={photosPath} eventoIso={evento.iso} confirmar={confirmar ?? confirmarDemo(familia)} />
           <SeccionFinal />
           {audioOk && <ViniloFlotante src={musicSrc} visible={!seccion1Visible} />}

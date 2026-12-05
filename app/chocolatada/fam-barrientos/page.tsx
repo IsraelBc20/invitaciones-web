@@ -35,6 +35,9 @@ export default function Page() {
       // Su intro.png tiene el título más arriba que la de la demo (termina en
       // la fila 920 de 1920): el botón sube del 56% al 52%.
       introBotonTop="52%"
+      // Botón "Mira nuestros recuerdos" debajo del sobre: lleva al álbum de
+      // chocolatadas pasadas (la lista de fotos está en recuerdos/page.tsx).
+      recuerdosHref="/chocolatada/fam-barrientos/recuerdos"
     />
   );
 }
