@@ -13,15 +13,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Download, Images, Minus, Plus, X } from "lucide-react";
+import { getMusicAudio, precargarMusica, useMusic } from "@/app/components/shared/useMusic";
 import {
   CHOCO_CSS,
   Cielo,
   crearCielo,
+  DESIGN_ID,
   EstrellaDefs,
   FRAME,
+  leerMusicaGuardada,
   SECTION_GREEN,
   SERIF_FONT,
   TITLE_FONT,
+  useGuardarMusica,
+  ViniloFlotante,
 } from "./InvitationChocolatada";
 
 // Cielo de una pantalla (alto ~2,2 veces el ancho), FIJO detrás de todo: las
@@ -51,6 +56,7 @@ export default function GaleriaRecuerdos({
   carpeta,
   fotos,
   volverHref,
+  musicSrc,
 }: {
   /** Carpeta pública de las fotos, sin la barra final. */
   carpeta: string;
@@ -58,7 +64,14 @@ export default function GaleriaRecuerdos({
   fotos: string[];
   /** Enlace de "Volver a la invitación". */
   volverHref: string;
+  /**
+   * La misma canción de la invitación. Con ella aparece el vinilo flotante
+   * abajo a la derecha (si el archivo existe) y la canción sigue sonando al
+   * llegar desde la invitación (ver useMusicaGaleria).
+   */
+  musicSrc?: string;
 }) {
+  const audioOk = useMusicaGaleria(musicSrc);
   // Fotos que no cargaron (no existen): se sacan de la cuadrícula y del visor.
   const [rotas, setRotas] = useState<string[]>([]);
   const marcarRota = useCallback((f: string) => setRotas((r) => (r.includes(f) ? r : [...r, f])), []);
@@ -193,9 +206,66 @@ export default function GaleriaRecuerdos({
           onCerrar={() => setVisor(null)}
         />
       )}
+      {musicSrc && audioOk && <ViniloFlotante src={musicSrc} visible />}
       <style>{GALERIA_CSS}</style>
     </div>
   );
+}
+
+/**
+ * Música de la galería (4 dic 2026):
+ *  - registra el grupo de música apenas se monta: si se llega desde la
+ *    invitación con <Link> y la canción venía sonando, sigue sonando sin
+ *    cortarse (es el mismo audio);
+ *  - si la página se recargó o se abrió de cero con la canción sonando
+ *    (lo guarda useGuardarMusica al salir), la retoma desde el mismo segundo;
+ *    si el navegador no deja reproducir sin un toque, arranca con el primer
+ *    toque, clic o tecla en cualquier parte (menos el vinilo, que hace lo suyo);
+ *  - devuelve si el archivo existe (HEAD), para mostrar el vinilo.
+ */
+function useMusicaGaleria(src: string | undefined) {
+  const { play } = useMusic(src ?? "", DESIGN_ID);
+  useGuardarMusica(src ?? "");
+  const [audioOk, setAudioOk] = useState(false);
+  const playRef = useRef(play);
+  useEffect(() => {
+    playRef.current = play;
+  });
+  useEffect(() => {
+    if (!src) return;
+    let vigente = true;
+    let quitarGesto = () => {};
+    const segundo = leerMusicaGuardada(src);
+    fetch(src, { method: "HEAD" })
+      .then((r) => {
+        const tipo = r.headers.get("content-type") ?? "";
+        if (!vigente || !r.ok || tipo.includes("text/html")) return;
+        setAudioOk(true);
+        const a = getMusicAudio();
+        const yaSuena = !!a && !a.paused && a.src === new URL(src, window.location.href).href;
+        if (segundo === null || yaSuena) return;
+        precargarMusica(src, DESIGN_ID);
+        const audio = getMusicAudio();
+        if (audio) audio.currentTime = segundo;
+        audio?.play().catch(() => {
+          // Bloqueado: el primer gesto del invitado la arranca.
+          const alTocar = (e: Event) => {
+            if ((e.target as Element | null)?.closest?.(".choco-player")) return;
+            quitarGesto();
+            playRef.current();
+          };
+          const tipos = ["pointerdown", "keydown"] as const;
+          tipos.forEach((t) => window.addEventListener(t, alTocar, true));
+          quitarGesto = () => tipos.forEach((t) => window.removeEventListener(t, alTocar, true));
+        });
+      })
+      .catch(() => {});
+    return () => {
+      vigente = false;
+      quitarGesto();
+    };
+  }, [src]);
+  return audioOk;
 }
 
 const GALERIA_CSS = `

@@ -8,14 +8,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { precargarMusica, useMusic } from "@/app/components/shared/useMusic";
+import { getMusicAudio, precargarMusica, useMusic } from "@/app/components/shared/useMusic";
 import { ChevronLeft, ChevronRight, Images, Snowflake, X, ZoomIn } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
 import { venueFor, VENUE_FAM_BARRIENTOS } from "@/lib/venue";
 
 const WHATSAPP = "51993092110";
 const DEMO_PHOTOS_PATH = "/chocolatada-demo/photos";
-const DESIGN_ID = "chocolatada";
+export const DESIGN_ID = "chocolatada";
 export const MUSIC_SRC = "/chocolatada-demo/music.mp3";
 
 // Paleta
@@ -472,7 +472,55 @@ function Reproductor({ src, disponible }: { src: string; disponible: boolean }) 
  * z-index 150: encima del contenido y del banner de demo (110), debajo del
  * visor de fotos (200).
  */
-function ViniloFlotante({ src, visible }: { src: string; visible: boolean }) {
+// ─── Música entre la invitación y la galería de recuerdos (4 dic 2026) ──────
+// El audio es uno solo para todo el diseño (useMusic, grupo DESIGN_ID): al
+// pasar de la invitación a la galería con <Link> (o al volver) la canción
+// sigue sonando sin cortarse, siempre que la página nueva registre el grupo
+// enseguida (useMusic corta el audio si pasan 200ms sin nadie del grupo
+// montado). Por eso la invitación y la galería llaman a useMusic desde el
+// componente principal, no solo desde los vinilos (que aparecen más tarde).
+//
+// Si la página se recarga o se abre de cero, el audio se pierde: al salir
+// (pagehide) se guarda en sessionStorage si sonaba y por dónde iba, y la
+// galería lo retoma desde ahí (ver GaleriaRecuerdos). La invitación no:
+// en ella la canción nunca arranca sola, solo con el vinilo.
+
+const MUSICA_GUARDADA = "choco-musica";
+
+/** ¿Está sonando esta canción ahora mismo? */
+export const musicaSonando = (src: string) => {
+  const a = getMusicAudio();
+  return !!a && !a.paused && a.src === new URL(src, window.location.href).href;
+};
+
+/** Al salir de la página guarda si la canción sonaba y en qué segundo. */
+export function useGuardarMusica(src: string) {
+  useEffect(() => {
+    const guardar = () => {
+      const a = getMusicAudio();
+      if (a && musicaSonando(src)) {
+        sessionStorage.setItem(MUSICA_GUARDADA, JSON.stringify({ src, t: a.currentTime }));
+      } else {
+        sessionStorage.removeItem(MUSICA_GUARDADA);
+      }
+    };
+    window.addEventListener("pagehide", guardar);
+    return () => window.removeEventListener("pagehide", guardar);
+  }, [src]);
+}
+
+/** Lee (y borra) lo guardado por useGuardarMusica: el segundo, si sonaba. */
+export function leerMusicaGuardada(src: string): number | null {
+  try {
+    const g = JSON.parse(sessionStorage.getItem(MUSICA_GUARDADA) ?? "null");
+    sessionStorage.removeItem(MUSICA_GUARDADA);
+    return g && g.src === src && typeof g.t === "number" ? g.t : null;
+  } catch {
+    return null;
+  }
+}
+
+export function ViniloFlotante({ src, visible }: { src: string; visible: boolean }) {
   const { playing, toggle } = useMusic(src, DESIGN_ID);
   return (
     <button
@@ -2179,6 +2227,11 @@ export default function InvitationChocolatada({
   const imagenesListas = useRef<Promise<unknown> | null>(null);
   const [audioOk, setAudioOk] = useState(false);
   const [seccion1Visible, setSeccion1Visible] = useState(true);
+  // Registra el grupo de música desde el primer momento (ver "Música entre la
+  // invitación y la galería"): al volver de la galería con la canción
+  // sonando, el reproductor de la sección 1 se monta recién ~260ms después.
+  useMusic(musicSrc, DESIGN_ID);
+  useGuardarMusica(musicSrc);
   const alVerSeccion1 = useCallback((v: boolean) => setSeccion1Visible(v), []);
 
   // Al tocar "Abrir invitación" (y no antes: entrar a la página no descarga la
@@ -2236,7 +2289,11 @@ export default function InvitationChocolatada({
   // vuelva a mostrar la portada.
   const volverARecuerdos = useRef(false);
   useEffect(() => {
-    if (!recuerdosHref || window.location.hash !== "#recuerdos") return;
+    // Lo guardado al recargar solo lo usa la galería: acá se descarta.
+    leerMusicaGuardada(musicSrc);
+    // También se vuelve con la flecha "atrás" del navegador (sin el hash): si
+    // la canción viene sonando desde la galería, se trata igual.
+    if (!recuerdosHref || (window.location.hash !== "#recuerdos" && !musicaSonando(musicSrc))) return;
     // En el cuadro siguiente: abrir cambia estado, y no se hace en el cuerpo
     // del efecto (además, en desarrollo el efecto corre dos veces).
     const id = requestAnimationFrame(() => {

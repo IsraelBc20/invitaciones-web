@@ -34,8 +34,28 @@ export const metadata: Metadata = {
 // Las miniaturas se sirven achicadas (next/image) y el visor muestra la foto
 // original, que es también la que se descarga: conviene subirlas en buena
 // resolución (~2000px del lado largo alcanza) para que el zoom se vea nítido.
+// Extensiones revisadas archivo por archivo (4 dic 2026): la 1 es .jpg y de la
+// 2 a la 19 son .jpeg (todas JPEG de verdad).
 const RECUERDOS: string[] = [
-  // "recuerdo1.jpg",
+  "recuerdo1.jpg",
+  "recuerdo2.jpeg",
+  "recuerdo3.jpeg",
+  "recuerdo4.jpeg",
+  "recuerdo5.jpeg",
+  "recuerdo6.jpeg",
+  "recuerdo7.jpeg",
+  "recuerdo8.jpeg",
+  "recuerdo9.jpeg",
+  "recuerdo10.jpeg",
+  "recuerdo11.jpeg",
+  "recuerdo12.jpeg",
+  "recuerdo13.jpeg",
+  "recuerdo14.jpeg",
+  "recuerdo15.jpeg",
+  "recuerdo16.jpeg",
+  "recuerdo17.jpeg",
+  "recuerdo18.jpeg",
+  "recuerdo19.jpeg",
 ];
 
 export default function Page() {
@@ -44,6 +64,8 @@ export default function Page() {
       carpeta="/chocolatada/fam-barrientos/recuerdos"
       fotos={RECUERDOS}
       volverHref="/chocolatada/fam-barrientos#recuerdos"
+      // La misma canción de la invitación: vinilo flotante abajo a la derecha.
+      musicSrc="/chocolatada/fam-barrientos/audio.mp3"
     />
   );
 }
