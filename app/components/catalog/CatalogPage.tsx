@@ -370,6 +370,15 @@ export default function CatalogPage() {
         .shop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
         @media (min-width: 900px) { .shop-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; } }
 
+        .shop-cat { margin-top: 28px; }
+        .shop-cat + .shop-cat { margin-top: 48px; }
+        .shop-cat-title {
+          display: flex; align-items: baseline; gap: 12px; margin: 0 0 16px; padding-bottom: 10px;
+          border-bottom: 1px solid #e4e4e4; font-family: ${SERIF}; font-size: clamp(22px, 3vw, 28px);
+          font-weight: 500; color: ${BLACK};
+        }
+        .shop-cat-count { font-family: ${FONT}; font-size: 13px; font-weight: 400; color: ${MUTED}; }
+
         .shop-card {
           background: ${CARD_BG}; border-radius: 12px; overflow: hidden;
           box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
@@ -485,14 +494,35 @@ export default function CatalogPage() {
           )}
         </div>
 
-        {/* ── Grid ── */}
-        <section className="shop-grid" style={{ marginTop: 18 }} aria-live="polite">
+        {/* ── Diseños por categoría ──
+            "Todas" muestra una sección por categoría (las vacías no aparecen);
+            una pestaña muestra solo la sección de esa categoría. */}
+        <div aria-live="polite">
           {visibles.length === 0 ? (
-            <p className="shop-empty">Pronto tendremos diseños en esta categoría.</p>
+            <section className="shop-grid" style={{ marginTop: 18 }}>
+              <p className="shop-empty">Pronto tendremos diseños en esta categoría.</p>
+            </section>
           ) : (
-            visibles.map((d) => <DesignCard key={d.id} design={d} onSolicitar={solicitar} />)
+            CATEGORIAS.filter((c) => visibles.some((d) => d.categoria === c.id)).map((c) => {
+              const lista = visibles.filter((d) => d.categoria === c.id);
+              return (
+                <section key={c.id} className="shop-cat" aria-labelledby={`cat-${c.id}`}>
+                  <h3 id={`cat-${c.id}`} className="shop-cat-title">
+                    {c.label}
+                    <span className="shop-cat-count">
+                      {lista.length} {lista.length === 1 ? "diseño" : "diseños"}
+                    </span>
+                  </h3>
+                  <div className="shop-grid">
+                    {lista.map((d) => (
+                      <DesignCard key={d.id} design={d} onSolicitar={solicitar} />
+                    ))}
+                  </div>
+                </section>
+              );
+            })
           )}
-        </section>
+        </div>
 
         {/* ── Qué incluye ── */}
         <section style={{ marginTop: 72 }}>
