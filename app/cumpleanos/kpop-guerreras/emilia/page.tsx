@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import InvitationKpop from "@/app/components/kpop-guerreras/InvitationKpop";
 import InvitacionNoDisponible from "@/app/components/shared/InvitacionNoDisponible";
-import { invitacionInactiva, METADATA_NO_DISPONIBLE } from "@/lib/invitacionesInactivas";
+import { METADATA_NO_DISPONIBLE, rutaInactiva } from "@/lib/invitaciones";
 
 // Invitación REAL del cumpleaños de Emilia (diseño K-Pop Guerreras): sin banner
 // de demo, con sus datos reales (FESTEJADA_CLIENTE en el componente y
 // VENUE_EMILIA en lib/venue.ts: frente a Women Care, Huaral).
 
 const RUTA = "/cumpleanos/kpop-guerreras/emilia";
-const INACTIVA = invitacionInactiva(RUTA);
+const INACTIVA = rutaInactiva(RUTA);
 
 export const metadata: Metadata = INACTIVA ? METADATA_NO_DISPONIBLE : {
   title: "Emilia cumple 4 años — 27 de Noviembre 2026",
@@ -16,7 +16,7 @@ export const metadata: Metadata = INACTIVA ? METADATA_NO_DISPONIBLE : {
 };
 
 export default function Page() {
-  // Evento pasado: ver lib/invitacionesInactivas.ts para reactivarla.
+  // Si está apagada en lib/invitaciones.ts (evento pasado), no se muestra.
   if (INACTIVA) return <InvitacionNoDisponible />;
 
   return (

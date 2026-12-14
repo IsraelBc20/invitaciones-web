@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import InvitationTortuga from "@/app/components/tortuga-tropical/InvitationTortuga";
 import InvitacionNoDisponible from "@/app/components/shared/InvitacionNoDisponible";
-import { invitacionInactiva, METADATA_NO_DISPONIBLE } from "@/lib/invitacionesInactivas";
+import { METADATA_NO_DISPONIBLE, rutaInactiva } from "@/lib/invitaciones";
 
 // Invitación REAL de Israel & Marisol (diseño Tortuga Tropical): sin banner de demo.
 
 const RUTA = "/tortuga-tropical/israel-y-marisol";
-const INACTIVA = invitacionInactiva(RUTA);
+const INACTIVA = rutaInactiva(RUTA);
 
 export const metadata: Metadata = INACTIVA ? METADATA_NO_DISPONIBLE : {
   title: "Israel & Marisol — 12 de Septiembre 2026",
@@ -14,7 +14,7 @@ export const metadata: Metadata = INACTIVA ? METADATA_NO_DISPONIBLE : {
 };
 
 export default function Page() {
-  // Evento pasado: ver lib/invitacionesInactivas.ts para reactivarla.
+  // Si está apagada en lib/invitaciones.ts (evento pasado), no se muestra.
   if (INACTIVA) return <InvitacionNoDisponible />;
 
   return (

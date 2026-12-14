@@ -145,11 +145,13 @@ Negocio de invitaciones digitales. `/` es el catálogo de diseños (fondo verde 
 - Todos los assets de Chocolatada van en `public/chocolatada-demo/photos/` (menos `music.mp3`, en la raíz de `chocolatada-demo/`).
 - Fuentes `ClickerScript`, `Thephir` (`Thephir-Light.otf`, trae tildes) y `Lathusca` con `@font-face` en `globals.css`. **`Awesome-Lathusca.ttf` es una versión demo: todas sus letras con tilde (á, é, ó, ñ...) son un recuadro de relleno.** Por eso el botón dibuja la tilde con CSS (`ConTilde`) y lleva el texto real en un `sr-only`. Cualquier texto nuevo en Lathusca con tildes necesita lo mismo (o conseguir la versión completa de la fuente).
 
-## Invitaciones "no disponibles" (eventos pasados, 14 dic 2026)
+## Registro de invitaciones de cliente y "no disponibles" (14 dic 2026)
 
-- `lib/invitacionesInactivas.ts` tiene el mapa `INVITACIONES_INACTIVAS` (ruta → `true`). Si una ruta está en `true`, su `page.tsx` hace `if (INACTIVA) return <InvitacionNoDisponible />` y usa `METADATA_NO_DISPONIBLE` (noindex): no se renderiza ni descarga nada de la invitación. Pantalla en `app/components/shared/InvitacionNoDisponible.tsx` (estética del catálogo, botón "Ver nuestro catálogo" → `/`).
-- Hoy inactivas: `/tortuga-tropical/israel-y-marisol` (boda 12 sep 2026) y `/cumpleanos/kpop-guerreras/emilia` (27 nov 2026). Sus galerías (`/tortuga-tropical/israel-y-marisol/galeria`) siguen activas.
-- **Revertir**: poner la ruta en `false` (o borrar la línea) y recompilar/desplegar. **Desactivar otra**: agregarla al mapa y copiar en su `page.tsx` el patrón de la de tortuga (`RUTA`, `INACTIVA`, metadata y el `if`). Provisorio hasta que el panel lo haga automático.
+- `lib/invitaciones.ts` (`INVITACIONES`) lista las invitaciones de CLIENTES con `ruta`, `galeriaRuta`, `diseño`, `titulo`, `fecha`, `activa` y `mostrarEnCatalogo` (las demos siguen en `lib/designs.ts`). Reemplazó a `lib/invitacionesInactivas.ts`.
+- `activa: false` → la invitación **y su galería** muestran `InvitacionNoDisponible` (`app/components/shared/`, estética del catálogo, botón "Ver nuestro catálogo" → `/`) con `METADATA_NO_DISPONIBLE` (noindex); no se renderiza ni descarga nada de la invitación. Cada `page.tsx` de cliente consulta `rutaInactiva(RUTA)` (patrón en `app/tortuga-tropical/israel-y-marisol/page.tsx`).
+- Hoy apagadas: `/tortuga-tropical/israel-y-marisol` (+ galería) y `/cumpleanos/kpop-guerreras/emilia`. **Revertir**: `activa: true` y recompilar/desplegar.
+- **`/chocolatada/fam-barrientos` está en el registro pero su `page.tsx` todavía NO lo consulta** (no se toca nada de chocolatada hasta después del 20 dic 2026): cambiar su `activa` no hace nada hasta conectarla.
+- `mostrarEnCatalogo` (default false: las rutas de cliente muestran nombres y dirección reales; solo con permiso del cliente) todavía no lo usa el catálogo.
 
 ## Supabase (proyecto `chbtejzilpvakdjevxnw`)
 

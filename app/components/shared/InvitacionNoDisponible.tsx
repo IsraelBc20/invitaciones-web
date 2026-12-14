@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarCheck } from "lucide-react";
 
 // Pantalla para invitaciones de cliente cuyo evento ya pasó (ver
-// lib/invitacionesInactivas.ts). Va en position: fixed a pantalla completa
+// lib/invitaciones.ts). Va en position: fixed a pantalla completa
 // porque globals.css pinta el <body> oscuro y centrado a 430px. Usa la
 // estética del catálogo (fondo claro, Playfair Display + DM Sans).
 
