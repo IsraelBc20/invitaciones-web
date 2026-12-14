@@ -26,16 +26,28 @@ const PHOTOS = "/babyshower/conejito-demo/photos";
 /** Fecha del baby shower: 19 dic 2026, 4:00 p.m. hora Perú. */
 const EVENTO_ISO = "2026-12-19T16:00:00-05:00";
 
-const MAPS_URL = "https://maps.app.goo.gl/4a4knR2X9GMVMYWV7";
+// Formato "search" con coordenadas: abre directo en Google Maps (el enlace
+// corto maps.app.goo.gl mostraba el diálogo "Abrir con...").
+const MAPS_URL = "https://www.google.com/maps/search/?api=1&query=-11.489474,-77.206253";
 
 /** Canción de fondo (demo y clientes). Arranca con "Abrir Invitación". */
 const MUSIC_SRC = `${PHOTOS}/conejito.mp3`;
 
-/** Mensaje prellenado del botón "Confirmar" (sección 5), dirigido a la mamá. */
+/**
+ * Mensaje prellenado del botón "Confirmar" (sección 5), dirigido a la mamá.
+ * Lleva emojis por pedido expreso del usuario (14 dic 2026): es una excepción a
+ * la regla del proyecto, como el mensaje de fam-barrientos. Van como códigos
+ * Unicode para que el archivo no tenga emojis escritos:
+ *   \u{1F970} = cara con corazones · \u{1F499} = corazón azul
+ *   \u{1F37C} = biberón · \u2728 = destellos
+ * Los \n son saltos de línea; Rsvp lo codifica con encodeURIComponent.
+ */
 const MENSAJE_RSVP =
-  "¡Hola, Mei! Muchas gracias por la invitación. Con mucho cariño estaré ahí para " +
-  "acompañarte en este día tan especial. ¡Muchas felicidades por esta nueva etapa " +
-  "de tu vida junto a Kai Ming!";
+  "¡Hola, Mei! \u{1F970}\n" +
+  "Muchas gracias por la invitación.\n" +
+  "¡Claro que estaré presente para acompañarte en este momento tan especial! \u{1F499}\n" +
+  "Te deseo muchísimas felicidades en esta hermosa etapa que comienzas junto a Kai Ming.\n" +
+  "¡Que venga llena de mucho amor, alegría y bendiciones! \u{1F37C}\u2728";
 
 /** WhatsApp del negocio, para el botón del banner de demo. */
 const WHATSAPP_NEGOCIO = "51993092110";
