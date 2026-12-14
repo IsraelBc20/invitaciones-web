@@ -44,8 +44,7 @@ export function esCategoria(valor: unknown): valor is Categoria {
 export const PRECIOS: Record<Categoria, { precio: number; antes?: number }> = {
   boda: { precio: 89, antes: 109 },
   cumpleanos: { precio: 59 },
-  // PLACEHOLDER (14 dic 2026): mismo precio que cumpleaños hasta definirlo.
-  "baby-shower": { precio: 59 },
+  "baby-shower": { precio: 60 },
   // Provisorio (2 dic 2026): mismo precio que cumpleaños hasta definirlo.
   evento: { precio: 59 },
 };
