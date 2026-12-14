@@ -9,7 +9,7 @@
 // Demo (/conejito) y cliente (/conejito/kai-ming) comparten imágenes, video y
 // botón; solo cambian los datos de la alcancía (DATOS_DEMO / CLIENTES).
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import { Check, Copy, Heart, MapPin, Send, X } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
@@ -74,8 +74,8 @@ const BROWN = "#6B3B14";
 /** Crema de las tarjetas de las imágenes. */
 const CREAM = "#FEF4ED";
 const BLUE = "#4A7C9B";
+/** Fondo del contenedor: no se ve, las secciones van pegadas. */
 const PAGE_BG = "#FBF3EA";
-const SECTION_GAP = "clamp(10px, 3vw, 16px)";
 
 /** Fuentes de Google (las carga app/conejito/layout.tsx). */
 const HAND_FONT = '"Patrick Hand", "Comic Sans MS", cursive';
@@ -192,72 +192,112 @@ function DemoBanner() {
 }
 
 // ─── Intro con video ─────────────────────────────────────────────────────────
+//
+// Va en el flujo de la página, ARRIBA de la sección 1 (100svh). Al abrir, la
+// página baja sola hasta la sección 1 (DESCENSO_MS) y en ese momento la intro
+// se desmonta y el scroll vuelve a 0 en el mismo cuadro: la sección 1 queda
+// donde estaba, sin salto, y ya no hay nada arriba a lo que volver. Recargando
+// la página la intro vuelve a aparecer.
 
-const SALIDA_MS = 900;
+const DESCENSO_MS = 1100;
 
-function Intro({ saliendo, onOpen }: { saliendo: boolean; onOpen: () => void }) {
+/** Azul cielo del video (promedio del cielo de intro-poster.jpg). */
+const SKY = "#B8D1E3";
+
+function Intro({ onOpen, bajando }: { onOpen: () => void; bajando: boolean }) {
   return (
-    <div
-      className="conejito-anim"
+    <section
+      aria-label="Una pequeña bendición está en camino"
       style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 100,
+        position: "relative",
         height: "100svh",
         overflow: "hidden",
+        background: SKY,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
         touchAction: "none",
-        // El póster es el primer cuadro del video: si el video tarda, no hay salto.
-        background: `#cfe3f2 url(${PHOTOS}/intro-poster.jpg) center / cover no-repeat`,
-        transform: saliendo ? "translateY(100%)" : "none",
-        opacity: saliendo ? 0 : 1,
-        transition: `transform ${SALIDA_MS}ms cubic-bezier(0.65, 0, 0.35, 1), opacity ${SALIDA_MS}ms ease-in`,
       }}
     >
-      <video
-        src={`${PHOTOS}/intro.mp4`}
-        poster={`${PHOTOS}/intro-poster.jpg`}
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="auto"
-        aria-hidden="true"
-        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
-      />
+      {/* Caja con la proporción exacta del video (9:16): el video se ve
+          completo (contain) y el botón se ubica en % del video, no de la
+          pantalla, así nunca tapa el texto que trae el video. */}
       <div
         style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          top: "68%",
-          display: "flex",
-          justifyContent: "center",
+          position: "relative",
+          width: "min(100%, calc(100svh * 9 / 16))",
+          aspectRatio: "9 / 16",
+          maxHeight: "100%",
+          background: `url(${PHOTOS}/intro-poster.jpg) center / contain no-repeat`,
         }}
       >
-        <button
-          type="button"
-          className="conejito-btn"
-          onClick={onOpen}
-          disabled={saliendo}
+        <video
+          src={`${PHOTOS}/intro.mp4`}
+          poster={`${PHOTOS}/intro-poster.jpg`}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          aria-hidden="true"
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }}
+        />
+        <div
           style={{
-            background: BLUE,
-            color: "#ffffff",
-            border: 0,
-            borderRadius: 999,
-            padding: "15px 38px",
-            fontFamily: SANS_FONT,
-            fontWeight: 700,
-            fontSize: "clamp(16px, 4.6vw, 19px)",
-            letterSpacing: "0.03em",
-            boxShadow: "0 8px 24px rgba(40, 80, 110, 0.35)",
-            cursor: "pointer",
+            position: "absolute",
+            left: 0,
+            right: 0,
+            // El texto del video termina cerca del 56%; el pasto empieza en el 82%.
+            top: "68%",
+            display: "flex",
+            justifyContent: "center",
           }}
         >
-          Abrir Invitación
-        </button>
+          <button
+            type="button"
+            className="conejito-btn"
+            onClick={onOpen}
+            disabled={bajando}
+            style={{
+              background: BLUE,
+              color: "#ffffff",
+              border: 0,
+              borderRadius: 999,
+              padding: "15px 38px",
+              fontFamily: SANS_FONT,
+              fontWeight: 700,
+              fontSize: "clamp(16px, 4.6vw, 19px)",
+              letterSpacing: "0.03em",
+              boxShadow: "0 8px 24px rgba(40, 80, 110, 0.35)",
+              cursor: "pointer",
+            }}
+          >
+            Abrir Invitación
+          </button>
+        </div>
       </div>
-    </div>
+    </section>
   );
+}
+
+/** Lleva la página a `destino` (px) en `ms`, con easeInOutCubic. */
+function bajarA(destino: number, ms: number, alTerminar: () => void) {
+  const desde = window.scrollY;
+  const reducido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reducido || ms <= 0) {
+    window.scrollTo(0, destino);
+    alTerminar();
+    return;
+  }
+  const t0 = performance.now();
+  const paso = (ahora: number) => {
+    const t = Math.min(1, (ahora - t0) / ms);
+    const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    window.scrollTo(0, desde + (destino - desde) * e);
+    if (t < 1) requestAnimationFrame(paso);
+    else alTerminar();
+  };
+  requestAnimationFrame(paso);
 }
 
 // ─── Sección 3: contador + ubicación ─────────────────────────────────────────
@@ -667,30 +707,59 @@ export default function InvitationConejito({
   cliente?: string;
 }) {
   const datos = (cliente && CLIENTES[cliente]) || DATOS_DEMO;
-  // intro → saliendo (animación) → abierta. No hay vuelta atrás: al terminar
-  // la animación la intro se desmonta.
-  const [fase, setFase] = useState<"intro" | "saliendo" | "abierta">("intro");
+  // intro (scroll bloqueado) → bajando (animación hacia la sección 1) →
+  // abierta (la intro ya no existe). No hay vuelta atrás salvo recargando.
+  const [fase, setFase] = useState<"intro" | "bajando" | "abierta">("intro");
   const [modal, setModal] = useState(false);
   const cerrarModal = useCallback(() => setModal(false), []);
+  const introRef = useRef<HTMLDivElement>(null);
 
-  // Sin scroll mientras está la intro.
+  // Al recargar, el navegador restauraría el scroll anterior (por debajo de la
+  // intro): se arranca siempre arriba de todo.
+  useEffect(() => {
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    window.scrollTo(0, 0);
+  }, []);
+
+  // Mientras está la intro, el invitado no puede hacer scroll (el descenso al
+  // abrir es programático y sí funciona). overflow: hidden no alcanza en iOS,
+  // por eso también se cancelan la rueda, el arrastre y las teclas.
   useEffect(() => {
     if (fase === "abierta") return;
     const html = document.documentElement;
     const body = document.body;
     html.style.overflow = "hidden";
     body.style.overflow = "hidden";
+    const bloquear = (e: Event) => e.preventDefault();
+    const teclas = (e: KeyboardEvent) => {
+      if ([" ", "PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
+        const el = e.target as HTMLElement;
+        if (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA") e.preventDefault();
+      }
+    };
+    window.addEventListener("wheel", bloquear, { passive: false });
+    window.addEventListener("touchmove", bloquear, { passive: false });
+    window.addEventListener("keydown", teclas);
     return () => {
       html.style.overflow = "";
       body.style.overflow = "";
+      window.removeEventListener("wheel", bloquear);
+      window.removeEventListener("touchmove", bloquear);
+      window.removeEventListener("keydown", teclas);
     };
+  }, [fase]);
+
+  // Al desmontar la intro, la sección 1 sube 100svh en el documento: en el
+  // mismo cuadro (antes de pintar) se lleva el scroll a 0 y queda quieta.
+  useLayoutEffect(() => {
+    if (fase === "abierta") window.scrollTo(0, 0);
   }, [fase]);
 
   const abrir = () => {
     if (fase !== "intro") return;
-    window.scrollTo(0, 0);
-    setFase("saliendo");
-    window.setTimeout(() => setFase("abierta"), SALIDA_MS);
+    const alto = introRef.current?.offsetHeight ?? window.innerHeight;
+    setFase("bajando");
+    bajarA(alto, DESCENSO_MS, () => setFase("abierta"));
   };
 
   return (
@@ -709,11 +778,15 @@ export default function InvitationConejito({
       <style>{CSS}</style>
       {demo && <DemoBanner />}
 
-      {/* inert: mientras está la intro, el teclado no puede entrar a lo de atrás. */}
-      <main
-        inert={fase !== "abierta"}
-        style={{ display: "flex", flexDirection: "column", gap: SECTION_GAP, paddingBottom: SECTION_GAP }}
-      >
+      {fase !== "abierta" && (
+        <div ref={introRef}>
+          <Intro onOpen={abrir} bajando={fase === "bajando"} />
+        </div>
+      )}
+
+      {/* Las 6 imágenes pegadas, sin separación: ya traen su propio fondo.
+          inert mientras está la intro: el teclado no entra a lo de abajo. */}
+      <main inert={fase === "intro"} style={{ display: "flex", flexDirection: "column" }}>
         <Seccion n={1} lazy={false} alt="Kai Ming. El pequeño guerrero dragón está en camino" />
         <Seccion n={2} alt="Baby Shower de Kai Ming" />
 
@@ -764,7 +837,6 @@ export default function InvitationConejito({
         <Seccion n={6} alt="Te esperamos" />
       </main>
 
-      {fase !== "abierta" && <Intro saliendo={fase === "saliendo"} onOpen={abrir} />}
       {modal && <ModalAlcancia datos={datos} onClose={cerrarModal} />}
     </div>
   );

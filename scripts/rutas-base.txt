@@ -12,8 +12,11 @@
 /cabo-azul/israel-y-marisol/galeria
 /chocolatada
 /chocolatada/fam-barrientos
+/chocolatada/fam-barrientos/recuerdos
 /chosas
 /chosas/galeria
+/conejito
+/conejito/kai-ming
 /cumpleanos/kpop-guerreras
 /cumpleanos/kpop-guerreras/emilia
 /favicon.ico
