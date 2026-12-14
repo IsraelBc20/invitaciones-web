@@ -85,6 +85,25 @@ export const VENUE_CUSCO = venue(
 );
 
 /**
+ * Local de la chocolatada de la Fam. Barrientos (Chocolatada, 3 dic 2026).
+ * "Ver en maps" abre la ficha exacta de Google Maps que pasó el cliente
+ * (Av. Las Palmeras 161, Huaral) y "Cómo llegar" usa las coordenadas de esa
+ * ficha. OJO: seccion-3.png dice "Av. Las Palmeras 156"; el número del texto
+ * no coincide con el de la ficha (pendiente de confirmar con el cliente).
+ */
+const BARRIENTOS_COORDS = "-11.5019398,-77.2323639";
+export const VENUE_FAM_BARRIENTOS: Venue = {
+  street: "Av. Las Palmeras 161",
+  city: "Huaral",
+  line: "Av. Las Palmeras 161 - Huaral",
+  coords: BARRIENTOS_COORDS,
+  mapsUrl:
+    "https://www.google.com/maps/place/Av.+Las+Palmeras+161,+Huaral+15202/@-11.5019345,-77.2349388,17z/data=!3m1!4b1!4m6!3m5!1s0x91068a31c93479c3:0x474829f8a1acab3c!8m2!3d-11.5019398!4d-77.2323639!16s%2Fg%2F11h_469t8n",
+  directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${BARRIENTOS_COORDS}`,
+  embedUrl: `https://maps.google.com/maps?q=${BARRIENTOS_COORDS}&output=embed`,
+};
+
+/**
  * Elige la dirección según la prop `demo` de la invitación. `real` es el local
  * del cliente; por defecto el de la boda, los cumpleaños pasan el suyo.
  */
