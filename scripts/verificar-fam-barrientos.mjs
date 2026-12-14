@@ -54,7 +54,7 @@ if (args.includes("--guardar-rutas")) {
 }
 
 if (args.includes("--rutas")) {
-  const base = readFileSync(BASE_RUTAS, "utf8").split("\n").filter(Boolean);
+  const base = readFileSync(BASE_RUTAS, "utf8").split(/\r?\n/).filter(Boolean);
   const actual = rutasDelBuild();
   const faltan = base.filter((r) => !actual.includes(r));
   const sobran = actual.filter((r) => !base.includes(r));

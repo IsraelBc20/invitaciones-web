@@ -7,7 +7,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { MapPin, X } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
-import type { Categoria } from "@/lib/designs";
+import { CATEGORIAS, designs, type Categoria } from "@/lib/designs";
 import { CIUDAD, PLAZO_ENTREGA } from "@/lib/negocio";
 
 export const NEGOCIO = "Invitaciones Digitales";
@@ -81,11 +81,8 @@ export const SITE_CSS = `
 
 // ─── Footer ──────────────────────────────────────────────────────────────────
 
-const CATEGORIAS_FOOTER: { id: Categoria; label: string }[] = [
-  { id: "boda", label: "Bodas" },
-  { id: "cumpleanos", label: "Cumpleaños" },
-  { id: "evento", label: "Eventos" },
-];
+// Solo las categorías que ya tienen diseños: un enlace a una vacía no sirve.
+const CATEGORIAS_FOOTER = CATEGORIAS.filter((c) => designs.some((d) => d.categoria === c.id));
 
 /**
  * En / recibe `onFiltrar` y los enlaces de Catálogo filtran el grid ahí mismo;

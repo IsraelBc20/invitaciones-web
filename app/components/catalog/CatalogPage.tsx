@@ -26,15 +26,19 @@ import {
   WA_NUMBER,
 } from "@/app/components/catalog/site";
 import { Camera, Clock, MapPin, MessageCircle, Music, Smartphone } from "lucide-react";
-import { designs, PRECIOS, type Categoria, type Design } from "@/lib/designs";
+import { CATEGORIAS, designs, esCategoria, PRECIOS, type Categoria, type Design } from "@/lib/designs";
 
 type Filtro = "todas" | Categoria;
 
+// Las categorías salen de lib/designs.ts; una categoría sin diseños (hoy Baby
+// Shower) queda como "Próximamente" hasta que se le agregue el primero.
 const FILTROS: { id: Filtro | "bautizos" | "quinceaneros"; label: string; pronto?: boolean }[] = [
   { id: "todas", label: "Todas" },
-  { id: "boda", label: "Bodas" },
-  { id: "cumpleanos", label: "Cumpleaños" },
-  { id: "evento", label: "Eventos" },
+  ...CATEGORIAS.map((c) => ({
+    id: c.id,
+    label: c.label,
+    pronto: !designs.some((d) => d.categoria === c.id),
+  })),
   { id: "bautizos", label: "Bautizos", pronto: true },
   { id: "quinceaneros", label: "Quinceañeros", pronto: true },
 ];
@@ -329,7 +333,7 @@ export default function CatalogPage() {
   useEffect(() => {
     const c = new URLSearchParams(window.location.search).get("categoria");
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (c === "boda" || c === "cumpleanos") setFiltro(c);
+    if (esCategoria(c)) setFiltro(c);
   }, []);
 
   const visibles = filtro === "todas" ? designs : designs.filter((d) => d.categoria === filtro);

@@ -19,12 +19,33 @@ export interface Design {
   preview?: string;
 }
 
-export type Categoria = "boda" | "cumpleanos" | "evento";
+/**
+ * Id interno de la categoría. NO renombrar los ids: los usan PRECIOS, los
+ * enlaces /?categoria=<id> y el código. Lo que ve el cliente es `label`.
+ */
+export type Categoria = "boda" | "cumpleanos" | "baby-shower" | "evento";
+
+/**
+ * Categorías del catálogo en el orden en que se muestran (pestañas, secciones
+ * y footer). Una categoría sin diseños se muestra como "Próximamente" sola.
+ */
+export const CATEGORIAS: { id: Categoria; label: string }[] = [
+  { id: "boda", label: "Matrimonio" },
+  { id: "cumpleanos", label: "Cumpleaños" },
+  { id: "baby-shower", label: "Baby Shower" },
+  { id: "evento", label: "Eventos" },
+];
+
+export function esCategoria(valor: unknown): valor is Categoria {
+  return CATEGORIAS.some((c) => c.id === valor);
+}
 
 /** Precio en soles por categoría; `antes` se muestra tachado. */
 export const PRECIOS: Record<Categoria, { precio: number; antes?: number }> = {
   boda: { precio: 89, antes: 109 },
   cumpleanos: { precio: 59 },
+  // PLACEHOLDER (14 dic 2026): mismo precio que cumpleaños hasta definirlo.
+  "baby-shower": { precio: 59 },
   // Provisorio (2 dic 2026): mismo precio que cumpleaños hasta definirlo.
   evento: { precio: 59 },
 };
