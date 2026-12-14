@@ -1,14 +1,22 @@
 import type { Metadata } from "next";
 import InvitationTortuga from "@/app/components/tortuga-tropical/InvitationTortuga";
+import InvitacionNoDisponible from "@/app/components/shared/InvitacionNoDisponible";
+import { invitacionInactiva, METADATA_NO_DISPONIBLE } from "@/lib/invitacionesInactivas";
 
 // Invitación REAL de Israel & Marisol (diseño Tortuga Tropical): sin banner de demo.
 
-export const metadata: Metadata = {
+const RUTA = "/tortuga-tropical/israel-y-marisol";
+const INACTIVA = invitacionInactiva(RUTA);
+
+export const metadata: Metadata = INACTIVA ? METADATA_NO_DISPONIBLE : {
   title: "Israel & Marisol — 12 de Septiembre 2026",
   description: "Estamos felices de invitarte a nuestra boda civil",
 };
 
 export default function Page() {
+  // Evento pasado: ver lib/invitacionesInactivas.ts para reactivarla.
+  if (INACTIVA) return <InvitacionNoDisponible />;
+
   return (
     <InvitationTortuga
       invitation="israel-y-marisol"
