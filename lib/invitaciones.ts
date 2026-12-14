@@ -93,6 +93,15 @@ export const INVITACIONES: Invitacion[] = [
     activa: true,
     mostrarEnCatalogo: false,
   },
+  {
+    ruta: "/conejito/kai-ming",
+    galeriaRuta: null,
+    diseño: "conejito",
+    titulo: "Baby Shower de Kai Ming",
+    fecha: "2026-12-19",
+    activa: true,
+    mostrarEnCatalogo: false,
+  },
 ];
 
 /** true si `ruta` es una invitación (o la galería de una) marcada como inactiva. */

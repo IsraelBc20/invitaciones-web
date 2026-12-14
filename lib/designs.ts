@@ -147,5 +147,17 @@ export const designs: Design[] = [
     tags: ["Navidad", "Familiar", "Fiestas"],
     categoria: "evento",
   },
+  {
+    id: "conejito",
+    nombre: "Conejito",
+    descripcion: "Invitación de baby shower tierna, con temática de conejitos.",
+    ruta: "/conejito",
+    galeriaRuta: null,
+    preview: "/catalogo/conejito.png",
+    disponible: true,
+    colores: ["#4A7C9B", "#FEF4ED", "#6B3B14", "#8DB36B"],
+    tags: ["Baby Shower", "Conejitos", "Infantil"],
+    categoria: "baby-shower",
+  },
   // Futuros diseños se agregan aquí:
 ];
