@@ -23,8 +23,8 @@ export const DESIGN_ID = "conejito";
 /** Imágenes, video y botón del diseño (compartidos por demo y clientes). */
 const PHOTOS = "/babyshower/conejito-demo/photos";
 
-/** Fecha del baby shower: 19 dic 2026, 4:00 p.m. hora Perú. */
-const EVENTO_ISO = "2026-12-19T16:00:00-05:00";
+/** Fecha del baby shower: 19 dic 2026, 7:30 p.m. hora Perú. */
+const EVENTO_ISO = "2026-12-19T19:30:00-05:00";
 
 // Formato "search" con coordenadas: abre directo en Google Maps (el enlace
 // corto maps.app.goo.gl mostraba el diálogo "Abrir con...").
@@ -825,7 +825,7 @@ export default function InvitationConejito({
         <Seccion n={1} lazy={false} alt="Kai Ming. El pequeño guerrero dragón está en camino" />
         <Seccion n={2} alt="Baby Shower de Kai Ming" />
 
-        <Seccion n={3} alt="Solo falta. 19 de diciembre, 4:00 p.m., La casa del Maestro">
+        <Seccion n={3} alt="Solo falta. 19 de diciembre, 7:30 p.m., La casa del Maestro">
           <Contador />
           <div style={{ position: "absolute", top: "77.5%", left: 0, right: 0, display: "flex", justifyContent: "center" }}>
             <a href={MAPS_URL} target="_blank" rel="noopener noreferrer" className="conejito-btn" style={botonMarron}>
