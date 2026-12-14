@@ -7,12 +7,14 @@
 // cualquier ancho. Si se cambia una imagen, hay que volver a medir las zonas.
 //
 // Demo (/conejito) y cliente (/conejito/kai-ming) comparten imágenes, video y
-// botón; solo cambian los datos de la alcancía (DATOS_DEMO / CLIENTES).
+// botón y canción; solo cambian el WhatsApp del RSVP y los datos de la alcancía
+// (DATOS_DEMO / CLIENTES).
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
-import { Check, Copy, Heart, MapPin, Send, X } from "lucide-react";
+import { Check, Copy, Heart, MapPin, Music, Send, VolumeX, X } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
+import { precargarMusica, useMusic } from "@/app/components/shared/useMusic";
 
 // ─── Datos editables ─────────────────────────────────────────────────────────
 
@@ -26,23 +28,21 @@ const EVENTO_ISO = "2026-12-19T16:00:00-05:00";
 
 const MAPS_URL = "https://maps.app.goo.gl/4a4knR2X9GMVMYWV7";
 
-/** WhatsApp para el RSVP (demo y cliente por ahora). */
-const WHATSAPP_RSVP = "51993092110";
+/** Canción de fondo (demo y clientes). Arranca con "Abrir Invitación". */
+const MUSIC_SRC = `${PHOTOS}/conejito.mp3`;
 
-/** Mensaje del RSVP. `nombre` puede venir vacío. */
-export function mensajeRsvp(nombre: string): string {
-  const quien = nombre.trim() ? `Soy ${nombre.trim()} y confirmo` : "Confirmo";
-  return (
-    `¡Hola! ${quien} con mucha alegría mi asistencia al baby shower de Kai Ming ` +
-    `el sábado 19 de diciembre a las 4:00 p.m. ` +
-    `¡Ahí estaré para celebrar con ustedes su llegada!`
-  );
-}
+/** Mensaje prellenado del botón "Confirmar" (sección 5), dirigido a la mamá. */
+const MENSAJE_RSVP =
+  "¡Hola, Mei! Muchas gracias por la invitación. Con mucho cariño estaré ahí para " +
+  "acompañarte en este día tan especial. ¡Muchas felicidades por esta nueva etapa " +
+  "de tu vida junto a Kai Ming!";
 
 /** WhatsApp del negocio, para el botón del banner de demo. */
 const WHATSAPP_NEGOCIO = "51993092110";
 
-interface DatosAlcancia {
+interface DatosInvitacion {
+  /** WhatsApp del botón "Confirmar": código de país + número, sin "+". */
+  whatsapp: string;
   /** Imagen del QR de Yape. */
   qrSrc: string;
   /** Número de Yape (se muestra y se copia tal cual). */
@@ -52,15 +52,17 @@ interface DatosAlcancia {
 }
 
 /** Demo: datos FICTICIOS. */
-const DATOS_DEMO: DatosAlcancia = {
+const DATOS_DEMO: DatosInvitacion = {
+  whatsapp: "51993092110",
   qrSrc: `${PHOTOS}/qr-yape.png`,
   yape: "993092110",
   cuenta: { numero: "191-1234567890-0-12", cci: "002-191-001234567890-12" },
 };
 
 /** Clientes reales, por slug de su ruta (/conejito/<slug>). */
-const CLIENTES: Record<string, DatosAlcancia> = {
+const CLIENTES: Record<string, DatosInvitacion> = {
   "kai-ming": {
+    whatsapp: "51992841590",
     qrSrc: "/babyshower/conejito/kai-ming/qr-yape.png",
     yape: "992841590",
     cuenta: null,
@@ -91,12 +93,12 @@ const CSS = `
 .conejito-btn { transition: transform 0.15s, filter 0.15s; }
 .conejito-btn:hover { filter: brightness(1.08); }
 .conejito-btn:active { transform: scale(0.96); }
-.conejito-input::placeholder { color: rgba(107, 59, 20, 0.55); }
+@keyframes conejito-giro { to { transform: rotate(360deg); } }
+.conejito-girar { animation: conejito-giro 3.5s linear infinite; }
 .conejito-cerrar { border-radius: 10px; }
 .conejito-cerrar:focus-visible { outline: 2px solid ${BLUE}; outline-offset: 0; }
-.conejito-input:focus { outline: 2px solid ${BLUE}; outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) {
-  .conejito-alcancia { animation: none; }
+  .conejito-alcancia, .conejito-girar { animation: none; }
   .conejito-anim { animation: none !important; transition: none !important; }
 }
 `;
@@ -535,7 +537,7 @@ function QrYape({ src }: { src: string }) {
   );
 }
 
-function ModalAlcancia({ datos, onClose }: { datos: DatosAlcancia; onClose: () => void }) {
+function ModalAlcancia({ datos, onClose }: { datos: DatosInvitacion; onClose: () => void }) {
   const cerrarRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -644,55 +646,68 @@ function ModalAlcancia({ datos, onClose }: { datos: DatosAlcancia; onClose: () =
 
 // ─── Sección 5: RSVP ─────────────────────────────────────────────────────────
 
-function Rsvp() {
-  const [nombre, setNombre] = useState("");
-  const href = `https://wa.me/${WHATSAPP_RSVP}?text=${encodeURIComponent(mensajeRsvp(nombre))}`;
+function Rsvp({ whatsapp }: { whatsapp: string }) {
+  const href = `https://wa.me/${whatsapp}?text=${encodeURIComponent(MENSAJE_RSVP)}`;
   return (
     <div
       style={{
         position: "absolute",
-        // Zona libre de la tarjeta, bajo el texto (≈ 54% a 69% de la imagen).
-        top: "55%",
-        left: "18%",
-        right: "18%",
+        // Centrado en la zona libre de la tarjeta, bajo el texto (≈ 54% a 69%).
+        top: "58.5%",
+        left: 0,
+        right: 0,
         display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: "3cqw",
+        justifyContent: "center",
       }}
     >
-      <label style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }} htmlFor="conejito-nombre">
-        Tu nombre
-      </label>
-      <input
-        id="conejito-nombre"
-        className="conejito-input"
-        type="text"
-        value={nombre}
-        onChange={(e) => setNombre(e.target.value)}
-        placeholder="Tu nombre"
-        autoComplete="name"
-        maxLength={60}
-        style={{
-          width: "100%",
-          boxSizing: "border-box",
-          background: "#ffffff",
-          color: BROWN,
-          border: `1.5px solid rgba(107, 59, 20, 0.35)`,
-          borderRadius: 999,
-          padding: "2.6cqw 4.5cqw",
-          fontFamily: SANS_FONT,
-          fontWeight: 600,
-          // 16px mínimo: con menos, iOS hace zoom al enfocar.
-          fontSize: "max(16px, 4cqw)",
-          textAlign: "center",
-        }}
-      />
       <a href={href} target="_blank" rel="noopener noreferrer" className="conejito-btn" style={botonMarron}>
         <Send size="1em" aria-hidden="true" />
         Confirmar
       </a>
     </div>
+  );
+}
+
+// ─── Música ──────────────────────────────────────────────────────────────────
+
+/**
+ * Botón flotante de la canción (abajo a la derecha, dentro de la columna de
+ * 430px). Mientras suena, el ícono gira despacio; en pausa queda quieto y
+ * cambia a VolumeX. Si el navegador bloqueó el play() del botón de abrir,
+ * queda en pausa y un toque aquí la arranca.
+ */
+function MusicaFab({ playing, onToggle }: { playing: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      className="conejito-btn"
+      onClick={onToggle}
+      aria-pressed={playing}
+      aria-label={playing ? "Pausar música" : "Reproducir música"}
+      style={{
+        position: "fixed",
+        bottom: "max(16px, env(safe-area-inset-bottom))",
+        right: "max(16px, calc((100vw - 430px) / 2 + 16px))",
+        zIndex: 110,
+        width: 48,
+        height: 48,
+        borderRadius: "50%",
+        border: `2px solid ${CREAM}`,
+        background: playing ? BLUE : "rgba(107, 59, 20, 0.85)",
+        color: "#ffffff",
+        display: "grid",
+        placeItems: "center",
+        boxShadow: "0 6px 18px rgba(0, 0, 0, 0.22)",
+        cursor: "pointer",
+        transition: "background 0.25s",
+      }}
+    >
+      {playing ? (
+        <Music size={22} className="conejito-girar" aria-hidden="true" />
+      ) : (
+        <VolumeX size={22} aria-hidden="true" />
+      )}
+    </button>
   );
 }
 
@@ -755,8 +770,16 @@ export default function InvitationConejito({
     if (fase === "abierta") window.scrollTo(0, 0);
   }, [fase]);
 
+  const musica = useMusic(MUSIC_SRC, DESIGN_ID);
+
   const abrir = () => {
     if (fase !== "intro") return;
+    // Dentro del mismo toque: los navegadores móviles solo dejan sonar audio
+    // si el play() sale de un gesto del usuario. precargarMusica crea el audio
+    // (preload "auto") y empieza a bajarlo; si el play() se rechaza, el FAB
+    // queda en pausa y un toque ahí la arranca.
+    precargarMusica(MUSIC_SRC, DESIGN_ID);
+    musica.play();
     const alto = introRef.current?.offsetHeight ?? window.innerHeight;
     setFase("bajando");
     bajarA(alto, DESCENSO_MS, () => setFase("abierta"));
@@ -831,12 +854,13 @@ export default function InvitationConejito({
         </Seccion>
 
         <Seccion n={5} alt="¿Nos acompañas? Confírmanos tu asistencia antes del 17 de diciembre">
-          <Rsvp />
+          <Rsvp whatsapp={datos.whatsapp} />
         </Seccion>
 
         <Seccion n={6} alt="Te esperamos" />
       </main>
 
+      {fase !== "intro" && <MusicaFab playing={musica.playing} onToggle={musica.toggle} />}
       {modal && <ModalAlcancia datos={datos} onClose={cerrarModal} />}
     </div>
   );
