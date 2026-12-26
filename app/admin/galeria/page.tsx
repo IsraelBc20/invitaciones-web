@@ -7,17 +7,16 @@
 // música — vive fuera de app/oliva|playa|tortuga-tropical, así que no hereda
 // ninguno de sus layouts.
 //
-// Acceso: la contraseña se valida en el servidor (POST /api/admin/login, que
-// compara con ADMIN_PASSWORD y deja una cookie httpOnly). En el navegador solo
-// se guarda una marca en sessionStorage para no volver a pedirla al recargar.
+// Acceso: solo el login de Supabase Auth del panel (/admin/login). proxy.ts
+// redirige ahí a quien entre sin sesión, así que esta página no pide nada más.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import { createClient as createAuthClient } from "@/lib/supabase/client";
 import { Play } from "lucide-react";
 import { designs } from "@/lib/designs";
 import { fileExt, formatBytes, kindFromUrl, type MediaKind } from "@/lib/media";
-
-const SESSION_KEY = "admin-galeria-auth";
 
 // globals.css pinta el <body> con el degradado oscuro de las invitaciones y lo
 // centra con flex (max 430px). El panel es una herramienta aparte: recupera el
@@ -68,65 +67,19 @@ function fileNameFromUrl(url: string): string {
   return decodeURIComponent(url.split("?")[0].split("/").pop() || "archivo");
 }
 
-// ─── Login ───────────────────────────────────────────────────────────────────
-
-function LoginForm({ onSuccess }: { onSuccess: () => void }) {
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch("/api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
-      });
-      const data = await res.json();
-      if (res.ok && data.ok) {
-        sessionStorage.setItem(SESSION_KEY, "1");
-        onSuccess();
-      } else {
-        setError(data.error || "Contraseña incorrecta");
-      }
-    } catch {
-      setError("No se pudo conectar con el servidor.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <main style={S.loginWrap}>
-      <AdminBodyStyle />
-      <form onSubmit={submit} style={S.loginCard}>
-        <h1 style={S.loginTitle}>Panel de Galería — Admin</h1>
-        <label style={S.label} htmlFor="admin-password">
-          Contraseña
-        </label>
-        <input
-          id="admin-password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoFocus
-          style={S.input}
-        />
-        {error && <p style={S.error}>{error}</p>}
-        <button type="submit" disabled={busy || !password} style={S.primaryBtn}>
-          {busy ? "Verificando…" : "Entrar"}
-        </button>
-      </form>
-    </main>
-  );
-}
-
 // ─── Panel ───────────────────────────────────────────────────────────────────
 
-function AdminPanel({ onLogout }: { onLogout: () => void }) {
+// Cierra la sesión de Supabase y vuelve al login del panel. Navegación completa
+// para que proxy.ts vea las cookies ya borradas.
+async function cerrarSesion() {
+  try {
+    await createAuthClient().auth.signOut();
+  } finally {
+    window.location.assign("/admin/login");
+  }
+}
+
+function AdminPanel() {
   const [rows, setRows] = useState<MediaRow[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const [design, setDesign] = useState("todos");
@@ -251,8 +204,8 @@ function AdminPanel({ onLogout }: { onLogout: () => void }) {
       const res = await fetch("/api/admin/cleanup", { method: "POST" });
       const data = await res.json();
       if (res.status === 401) {
-        setNotice("Sesión expirada. Vuelve a ingresar la contraseña.");
-        onLogout();
+        setNotice("Sesión expirada. Vuelve a iniciar sesión.");
+        window.location.assign("/admin/login");
         return;
       }
       const errs: string[] = data.errors || [];
@@ -274,12 +227,14 @@ function AdminPanel({ onLogout }: { onLogout: () => void }) {
       <header style={S.header}>
         <div style={S.headerTop}>
           <h1 style={S.h1}>Panel de Galería — Admin</h1>
-          <button
-            onClick={onLogout}
-            style={{ ...S.ghostBtn, whiteSpace: "nowrap" }}
-          >
-            Salir
-          </button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Link href="/admin" style={{ ...S.ghostBtn, whiteSpace: "nowrap", textDecoration: "none" }}>
+              Volver al panel
+            </Link>
+            <button onClick={cerrarSesion} style={{ ...S.ghostBtn, whiteSpace: "nowrap" }}>
+              Cerrar sesión
+            </button>
+          </div>
         </div>
         <p style={S.stats}>
           {rows === null
@@ -425,31 +380,7 @@ function AdminPanel({ onLogout }: { onLogout: () => void }) {
 // ─── Página ──────────────────────────────────────────────────────────────────
 
 export default function AdminGaleriaPage() {
-  // `null` = todavía no sabemos (evita parpadeo y hydration mismatch al leer
-  // sessionStorage, que solo existe en el navegador).
-  const [authed, setAuthed] = useState<boolean | null>(null);
-
-  // sessionStorage solo existe en el navegador: leerlo durante el render
-  // rompería la hidratación, así que se lee al montar.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAuthed(sessionStorage.getItem(SESSION_KEY) === "1");
-  }, []);
-
-  const logout = () => {
-    sessionStorage.removeItem(SESSION_KEY);
-    fetch("/api/admin/logout", { method: "POST" }).catch(() => {});
-    setAuthed(false);
-  };
-
-  if (authed === null)
-    return (
-      <main style={S.page}>
-        <AdminBodyStyle />
-      </main>
-    );
-  if (!authed) return <LoginForm onSuccess={() => setAuthed(true)} />;
-  return <AdminPanel onLogout={logout} />;
+  return <AdminPanel />;
 }
 
 // ─── Estilos (simples, funcionales, responsive) ──────────────────────────────
@@ -467,28 +398,6 @@ const S: Record<string, React.CSSProperties> = {
     margin: "0 auto",
     boxSizing: "border-box",
   },
-  loginWrap: {
-    minHeight: "100vh",
-    background: "#f4f6f8",
-    fontFamily: FONT,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 16,
-  },
-  loginCard: {
-    background: "#fff",
-    border: "1px solid #d9dee5",
-    borderRadius: 10,
-    padding: 24,
-    width: "100%",
-    maxWidth: 340,
-    display: "flex",
-    flexDirection: "column",
-    gap: 8,
-    boxSizing: "border-box",
-  },
-  loginTitle: { fontSize: 18, margin: "0 0 10px", color: "#1c2430" },
   header: {
     background: "#fff",
     border: "1px solid #d9dee5",
@@ -503,7 +412,6 @@ const S: Record<string, React.CSSProperties> = {
   filterField: { display: "flex", flexDirection: "column", gap: 4 },
   filterLabel: { fontSize: 12, color: "#5b6470" },
   actions: { display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 12 },
-  label: { fontSize: 13, color: "#5b6470" },
   input: {
     padding: "8px 10px",
     border: "1px solid #c7ced6",

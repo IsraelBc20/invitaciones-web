@@ -3,7 +3,7 @@
 // Corre SOLO en el servidor: la anon key no puede borrar (RLS), así que usa la
 // service role key. La lógica está aquí para que la compartan las dos rutas que
 // la disparan: /api/cleanup-expired (token de cron) y /api/admin/cleanup (botón
-// del panel, protegido por la cookie de admin).
+// del panel, protegido por la sesión de Supabase Auth).
 
 import { createClient } from "@supabase/supabase-js";
 import { BUCKET, storagePathFromUrl } from "./media";

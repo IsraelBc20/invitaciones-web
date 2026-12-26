@@ -201,17 +201,23 @@ Negocio de invitaciones digitales. `/` es el catálogo de diseños (fondo verde 
 ## Panel de administración `/admin/galeria` (8 sep 2026)
 
 - `app/admin/galeria/page.tsx` — cliente. Vive FUERA de `app/oliva|playa|tortuga-tropical`, así que no hereda `ContentProtection`, ni banner de demo, ni música. `app/admin/layout.tsx` le pone `robots: noindex`. Como `globals.css` pinta el `<body>` oscuro y centrado a 430px, el panel inyecta un `<style>` propio (`AdminBodyStyle`) para recuperar fondo claro y ancho completo.
-- **Acceso**: formulario de contraseña → `POST /api/admin/login`, que compara contra `ADMIN_PASSWORD` (server-only, comparación en tiempo constante) y deja una cookie httpOnly con un token derivado (`lib/adminAuth.ts`). En el navegador solo queda una marca en `sessionStorage`. Contraseña mala → "Contraseña incorrecta".
+- **Acceso** (26 dic 2026): solo el login de Supabase Auth del panel (ver "Panel `/admin`"). Ya no tiene contraseña propia: se borraron `ADMIN_PASSWORD`, `lib/adminAuth.ts` y `/api/admin/login` y `/logout`. Cabecera con "Volver al panel" y "Cerrar sesión" (signOut → `/admin/login`).
 - **Panel**: cabecera con total de archivos y tamaño estimado + botón "Eliminar archivos vencidos"; filtros por diseño / tipo / búsqueda por invitado; grid con miniatura (fotos con `loading="lazy"`, videos con `<video preload="metadata">` + ícono `Play` de lucide), nombre, tamaño en MB, fecha de subida y de expiración (roja si ya venció); checkbox por archivo, "Seleccionar todo" y "Descargar seleccionados como ZIP" (JSZip por import dinámico; nombres `{invitado}_{fecha}_{archivo}`).
 - Los datos los lee el navegador con la anon key (RLS permite SELECT). El borrado NO: va por el servidor con la service role key.
+
+## Panel `/admin` (26 dic 2026)
+
+- Login con Supabase Auth (correo + contraseña; el usuario admin se crea a mano en Supabase y el registro público está cerrado). `/admin/login` (`app/admin/login/page.tsx`) → `/admin` (`app/admin/page.tsx`: saludo con el correo, "Cerrar sesión" y placeholder de la lista de invitaciones).
+- **`proxy.ts`** en la raíz (en Next 16 `middleware.ts` se llama `proxy.ts`), con `matcher` `/admin` y `/admin/:path*`: refresca la sesión con `@supabase/ssr`, manda a `/admin/login` a quien no tenga sesión (también en `/admin/galeria`) y a `/admin` a quien ya la tenga y abra el login; agrega `X-Robots-Tag: noindex`. No toca las invitaciones ni `/api`.
+- Clientes con sesión en cookies: `lib/supabase/client.ts` (navegador) y `lib/supabase/server.ts` (servidor). Las invitaciones siguen con `lib/supabase.ts` (sin sesión).
+- Estilos base del panel en `app/admin/AdminShell.tsx` (`AdminBodyStyle` recupera fondo claro y ancho completo frente al `body` de `globals.css`).
 
 ## Rutas API (8 sep 2026)
 
 - `POST /api/cleanup-expired` — para un cron externo. Exige `Authorization: Bearer <CLEANUP_SECRET_TOKEN>`; borra del bucket y de la tabla las filas con `expires_at < now()`; responde `{ deleted, errors }`.
-- `POST /api/admin/cleanup` — mismo borrado (`lib/cleanup.ts`), pero autorizado con la cookie de admin: es el que usa el botón del panel (el token de cron es secreto del servidor y no puede viajar al navegador).
-- `POST /api/admin/login` / `POST /api/admin/logout` — sesión del panel.
+- `POST /api/admin/cleanup` — mismo borrado (`lib/cleanup.ts`), pero autorizado con la sesión de Supabase Auth (`getUser()` con `lib/supabase/server.ts`; 401 sin sesión): es el que usa el botón del panel (el token de cron es secreto del servidor y no puede viajar al navegador). **`proxy.ts` no cubre `/api/*`**: cada ruta de `/api/admin` tiene que validar la sesión por su cuenta.
 - El borrado necesita `SUPABASE_SERVICE_ROLE_KEY` (la anon key no puede borrar por RLS); si falta, la respuesta lo dice explícitamente en `errors`.
-- Variables nuevas (todas server-only, ver `.env.example`): `ADMIN_PASSWORD`, `CLEANUP_SECRET_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY`.
+- Variables (todas server-only, ver `.env.example`): `CLEANUP_SECRET_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY`.
 
 ## Pendientes
 
@@ -219,7 +225,7 @@ Negocio de invitaciones digitales. `/` es el catálogo de diseños (fondo verde 
 - [ ] **Ejecutar la migración `invitation`** (final de `supabase/setup.sql`) — al 8 sep 2026 la columna NO existe. **Es bloqueante**: por decisión del usuario la galería NO tiene fallback, así que hasta ejecutarla las 6 galerías muestran el aviso "No pudimos cargar los recuerdos" (error 42703). Correrla ANTES de que termine el deploy
 
 - [ ] **Ejecutar en el SQL Editor la migración `expires_at`** (sección final de `supabase/setup.sql`: columna `expires_at`, índice `photos_uploader_design_idx` y backfill de `tortuga-tropical` al 27/09/2026). Hasta hacerlo, el panel muestra "Sin fecha de expiración" y `/api/cleanup-expired` no encuentra nada
-- [ ] **Configurar `ADMIN_PASSWORD`, `CLEANUP_SECRET_TOKEN` y `SUPABASE_SERVICE_ROLE_KEY`** en `.env.local` y en Vercel (ver `.env.example`). Sin la service role key el borrado de vencidos responde "Falta SUPABASE_SERVICE_ROLE_KEY"
+- [ ] **Configurar `CLEANUP_SECRET_TOKEN` y `SUPABASE_SERVICE_ROLE_KEY`** en `.env.local` y en Vercel (ver `.env.example`). Sin la service role key el borrado de vencidos responde "Falta SUPABASE_SERVICE_ROLE_KEY"
 - [ ] **Subir el "Upload file size limit" del proyecto** (Dashboard → Storage → Settings) para videos grandes; el plan free lo limita a 50MB por archivo, los 500MB del código requieren plan Pro
 - [ ] **Conseguir `music.mp3` del demo cabo-azul** (`public/cabo-azul-demo/music.mp3`): hoy no existe, así que el botón de ingresar de `/cabo-azul` no reproduce nada (el resto funciona). La ruta cliente apunta a esa misma canción
 - [ ] Copiar fotos + `music.mp3` del cliente a `public/oliva/israel-y-marisol/`, `public/playa/israel-y-marisol/`, `public/tortuga-tropical/israel-y-marisol/` y `public/cabo-azul/israel-y-marisol/` (hoy vacíos: sus rutas muestran placeholders y no reproducen música); el demo oliva/playa ya tiene todo en `oliva-demo/` y `playa-demo/`
