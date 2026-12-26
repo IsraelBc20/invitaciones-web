@@ -17,7 +17,7 @@
 import { createClient } from "@supabase/supabase-js";
 
 /** Tope para la consulta completa. Pasado ese tiempo se usa el respaldo. */
-const TIMEOUT_MS = 3000;
+export const TIMEOUT_MS = 3000;
 
 /** Columnas de texto (sin ids internos ni fechas de control salvo `estado`). */
 const COLUMNAS =
@@ -46,14 +46,14 @@ export interface InvitacionDb {
 }
 
 /** fetch con tope de tiempo: aborta la petición a los TIMEOUT_MS. */
-function fetchConTope(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+export function fetchConTope(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const tope = AbortSignal.timeout(TIMEOUT_MS);
   const signal = init?.signal ? AbortSignal.any([init.signal, tope]) : tope;
   return fetch(input, { ...init, signal });
 }
 
 /** Corta una promesa a los `ms` (por si algo no respeta el abort). */
-function conTope<T>(p: PromiseLike<T>, ms: number): Promise<T | null> {
+export function conTope<T>(p: PromiseLike<T>, ms: number): Promise<T | null> {
   return new Promise((resolve) => {
     const t = setTimeout(() => resolve(null), ms);
     Promise.resolve(p).then(
