@@ -1,11 +1,14 @@
-// Panel de administración (/admin) — etapa 1: solo saludo y cierre de sesión.
+// Panel de administración (/admin) — etapa 2: saludo, cierre de sesión y la
+// lista de invitaciones (solo lectura).
 // proxy.ts ya bloquea el acceso sin sesión; esta página vuelve a comprobarlo en
 // el servidor (defensa en profundidad) antes de mostrar nada.
 
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ADMIN, AdminBodyStyle, NEGOCIO } from "./AdminShell";
 import CerrarSesion from "./CerrarSesion";
+import ListaInvitaciones, { CargandoInvitaciones } from "./ListaInvitaciones";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +32,7 @@ export default async function AdminPage() {
       >
         <div
           style={{
-            maxWidth: 960,
+            maxWidth: 1200,
             margin: "0 auto",
             padding: "14px 16px",
             display: "flex",
@@ -49,24 +52,14 @@ export default async function AdminPage() {
         </div>
       </header>
 
-      <main style={{ maxWidth: 960, margin: "0 auto", padding: "24px 16px" }}>
+      <main style={{ maxWidth: 1200, margin: "0 auto", padding: "24px 16px" }}>
         <p style={{ fontSize: 16, margin: "0 0 20px", fontFamily: "inherit" }}>
           Hola, <strong style={{ wordBreak: "break-all" }}>{user.email}</strong>
         </p>
 
-        <div
-          style={{
-            background: ADMIN.card,
-            border: `1px dashed ${ADMIN.border}`,
-            borderRadius: 12,
-            padding: "32px 20px",
-            textAlign: "center",
-            color: ADMIN.muted,
-            fontSize: 15,
-          }}
-        >
-          Aquí irá la lista de invitaciones (próximamente)
-        </div>
+        <Suspense fallback={<CargandoInvitaciones />}>
+          <ListaInvitaciones />
+        </Suspense>
       </main>
     </div>
   );
