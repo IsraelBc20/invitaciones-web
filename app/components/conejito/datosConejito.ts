@@ -6,8 +6,8 @@
 // `conejitoDesdeDb`: cada campo de la base reemplaza al del código SOLO si
 // tiene un valor válido. Sin fila (o si Supabase falla), quedan los del código.
 //
-// Hoy solo /conejito/prueba lee de Supabase. /conejito (demo) y
-// /conejito/kai-ming siguen usando estos datos tal cual.
+// Leen de Supabase /conejito/prueba y /conejito/kai-ming (paso 4, 26 dic
+// 2026), con estos datos de respaldo. /conejito (demo) los usa tal cual.
 
 import type { InvitacionDb } from "@/lib/invitacionDb";
 

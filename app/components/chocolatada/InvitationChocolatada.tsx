@@ -718,10 +718,19 @@ function Seccion2({ photosPath }: { photosPath: string }) {
  * al lado de la señora. Si se cambia el PNG, volver a medir.
  *
  * Demo: la ubicación de demostración de siempre (venueFor). Cliente: el local
- * de la Fam. Barrientos en Huaral.
+ * de la Fam. Barrientos en Huaral, o la `ubicacion` que pase la página (26 dic
+ * 2026: fam-barrientos la arma con Supabase y venue.ts de respaldo).
  */
-function Seccion3({ demo, photosPath }: { demo: boolean; photosPath: string }) {
-  const venue = venueFor(demo, VENUE_FAM_BARRIENTOS);
+function Seccion3({
+  demo,
+  photosPath,
+  ubicacion,
+}: {
+  demo: boolean;
+  photosPath: string;
+  ubicacion?: UbicacionChocolatada;
+}) {
+  const venue = ubicacion ?? venueFor(demo, VENUE_FAM_BARRIENTOS);
   const boton: React.CSSProperties = {
     display: "block",
     textAlign: "center",
@@ -1500,6 +1509,9 @@ const EVENTO_DEMO: EventoChocolatada = { iso: "2026-12-20T09:00:00-05:00", hora:
 // usa la de abajo: el número del negocio (nunca el de un cliente) y un mensaje
 // de prueba sin emojis.
 export type ConfirmarChocolatada = { telefono: string; mensaje: string };
+
+/** Enlaces de los botones de la sección 3 ("Ver en maps" y "¿Cómo llegar?"). */
+export type UbicacionChocolatada = { mapsUrl: string; directionsUrl: string };
 const confirmarDemo = (familia: [string, string]): ConfirmarChocolatada => ({
   telefono: "51993092110",
   mensaje: `¡Hola! Con mucha alegría confirmo mi asistencia a la Chocolatada Familiar de la ${familia.join(" ")} el domingo 20 de diciembre. ¡Allí estaremos para compartir un chocolate calientito, abrazos y mucho cariño en esta Navidad!`,
@@ -2181,6 +2193,7 @@ export default function InvitationChocolatada({
   confirmar,
   introBotonTop = "56%",
   recuerdosHref,
+  ubicacion,
 }: {
   demo?: boolean;
   /**
@@ -2217,6 +2230,11 @@ export default function InvitationChocolatada({
    * debajo el botón "Mira nuestros recuerdos". La demo no la pasa.
    */
   recuerdosHref?: string;
+  /**
+   * Enlaces de "Ver en maps" y "¿Cómo llegar?". Sin ella, los de siempre:
+   * venueFor(demo, VENUE_FAM_BARRIENTOS) (la demo no la pasa).
+   */
+  ubicacion?: UbicacionChocolatada;
 }) {
   const [opened, setOpened] = useState(false);
   // La invitación se monta detrás de la portada ya desvanecida (ver abrir);
@@ -2381,7 +2399,7 @@ export default function InvitationChocolatada({
           <EstrellaDefs />
           <Seccion1 photosPath={photosPath} hora={evento.hora} musicSrc={musicSrc} audioOk={audioOk} onVisible={alVerSeccion1} />
           <Seccion2 photosPath={photosPath} />
-          <Seccion3 demo={demo} photosPath={photosPath} />
+          <Seccion3 demo={demo} photosPath={photosPath} ubicacion={ubicacion} />
           <Seccion4 photosPath={photosPath} recuerdosHref={recuerdosHref} />
           <SeccionFecha photosPath={photosPath} eventoIso={evento.iso} confirmar={confirmar ?? confirmarDemo(familia)} />
           <SeccionFinal />
