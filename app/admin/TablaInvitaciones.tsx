@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ExternalLink, XCircle } from "lucide-react";
+import { CheckCircle2, ExternalLink, Info, XCircle } from "lucide-react";
 import { ADMIN } from "./AdminShell";
 import {
   ACCION_UI,
@@ -18,6 +18,7 @@ import {
   type Accion,
 } from "./accionesInvitacion";
 import DialogoConfirmar from "./DialogoConfirmar";
+import { AVISO_REVALIDACION, revalidarRutas } from "./revalidar";
 import FormularioEditar from "./FormularioEditar";
 import {
   aFila,
@@ -172,7 +173,14 @@ function Acciones({
   );
 }
 
-type Aviso = { tipo: "ok" | "error"; texto: string } | null;
+/** ok = verde (se va solo) · info = ámbar (se va solo, más lento) · error = rojo (queda). */
+type Aviso = { tipo: "ok" | "info" | "error"; texto: string } | null;
+
+const AVISO_UI = {
+  ok: { bg: "#ecfdf3", color: "#067647", border: "#abefc6" },
+  info: { bg: "#fffaeb", color: "#93370d", border: "#fedf89" },
+  error: { bg: ADMIN.errorBg, color: ADMIN.error, border: "#fecdca" },
+} as const;
 
 export default function TablaInvitaciones({
   filas: filasIniciales,
@@ -189,12 +197,21 @@ export default function TablaInvitaciones({
   const [aviso, setAviso] = useState<Aviso>(null);
   const [editando, setEditando] = useState<FilaInvitacion | null>(null);
 
-  // El aviso de éxito se va solo; el de error queda hasta cerrarlo.
+  // Los avisos de éxito e info se van solos; el de error queda hasta cerrarlo.
   useEffect(() => {
-    if (aviso?.tipo !== "ok") return;
-    const t = setTimeout(() => setAviso(null), 3500);
+    if (!aviso || aviso.tipo === "error") return;
+    const t = setTimeout(() => setAviso(null), aviso.tipo === "ok" ? 3500 : 8000);
     return () => clearTimeout(t);
   }, [aviso]);
+
+  // Después de un cambio ya guardado en Supabase: pide regenerar la página
+  // pública. No se espera antes de mostrar el éxito y nunca deshace nada; si
+  // falla, solo se avisa que el cambio puede tardar en verse.
+  const refrescarPublico = useCallback((rutas: string[]) => {
+    void revalidarRutas(rutas).then((ok) => {
+      if (!ok) setAviso({ tipo: "info", texto: AVISO_REVALIDACION });
+    });
+  }, []);
 
   const pedirAccion = useCallback((accion: Accion, fila: FilaInvitacion) => {
     setAviso(null);
@@ -228,6 +245,9 @@ export default function TablaInvitaciones({
         : prev.map((f) => (f.id === fila.id ? { ...f, estado: r.estado! } : f)),
     );
     setAviso({ tipo: "ok", texto: ACCION_UI[accion].hecho });
+    // Archivar, reactivar, borrar, restaurar y eliminar cambian lo que la
+    // página pública puede leer (una borrada o eliminada vuelve al respaldo).
+    refrescarPublico([fila.ruta]);
   };
 
   const ocupadaId = ejecutando ? pendiente?.fila.id : undefined;
@@ -239,12 +259,17 @@ export default function TablaInvitaciones({
 
   const cerrarEdicion = useCallback(() => setEditando(null), []);
 
-  const edicionGuardada = useCallback((row: InvitacionListaRow) => {
-    const nueva = aFila(row);
-    setFilas((prev) => prev.map((f) => (f.id === nueva.id ? nueva : f)));
-    setEditando(null);
-    setAviso({ tipo: "ok", texto: "Cambios guardados" });
-  }, []);
+  const edicionGuardada = useCallback(
+    (row: InvitacionListaRow, rutaAnterior: string) => {
+      const nueva = aFila(row);
+      setFilas((prev) => prev.map((f) => (f.id === nueva.id ? nueva : f)));
+      setEditando(null);
+      setAviso({ tipo: "ok", texto: "Cambios guardados" });
+      // Si cambió el slug o el diseño, también la ruta vieja (vuelve al respaldo).
+      refrescarPublico([nueva.ruta, rutaAnterior]);
+    },
+    [refrescarPublico],
+  );
 
   const conteo = useMemo(() => {
     const c: Record<Filtro, number> = {
@@ -284,7 +309,7 @@ export default function TablaInvitaciones({
           key={editando.id}
           fila={editando}
           onCerrar={cerrarEdicion}
-          onGuardado={edicionGuardada}
+          onGuardado={(row) => edicionGuardada(row, editando.ruta)}
         />
       )}
       {aviso && (
@@ -303,15 +328,17 @@ export default function TablaInvitaciones({
             borderRadius: 10,
             fontSize: 14,
             lineHeight: 1.4,
-            background: aviso.tipo === "ok" ? "#ecfdf3" : ADMIN.errorBg,
-            color: aviso.tipo === "ok" ? "#067647" : ADMIN.error,
-            border: `1px solid ${aviso.tipo === "ok" ? "#abefc6" : "#fecdca"}`,
+            background: AVISO_UI[aviso.tipo].bg,
+            color: AVISO_UI[aviso.tipo].color,
+            border: `1px solid ${AVISO_UI[aviso.tipo].border}`,
             boxShadow: "0 8px 24px rgba(16,24,40,0.12)",
             zIndex: 90,
           }}
         >
           {aviso.tipo === "ok" ? (
             <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} />
+          ) : aviso.tipo === "info" ? (
+            <Info size={18} style={{ flexShrink: 0, marginTop: 1 }} />
           ) : (
             <XCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} />
           )}
