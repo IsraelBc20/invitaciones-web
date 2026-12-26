@@ -3,7 +3,7 @@
 // Tabla de invitaciones del panel. Recibe las filas ya formateadas desde
 // ListaInvitaciones (servidor), filtra por estado y ejecuta las acciones de un
 // clic (etapa 3A: archivar, reactivar, borrar, restaurar, eliminar) con
-// confirmación previa. Tras cada acción actualiza la fila en el estado local,
+// confirmación previa, y abre el formulario de edición (etapa 3B). Tras cada acción actualiza la fila en el estado local,
 // con el estado que devolvió Supabase, sin recargar la página.
 // Escritorio: tabla. Móvil (< 760px): tarjetas apiladas.
 
@@ -18,25 +18,15 @@ import {
   type Accion,
 } from "./accionesInvitacion";
 import DialogoConfirmar from "./DialogoConfirmar";
+import FormularioEditar from "./FormularioEditar";
+import {
+  aFila,
+  type EstadoInvitacion,
+  type FilaInvitacion,
+  type InvitacionListaRow,
+} from "./filaInvitacion";
 
-export type EstadoInvitacion = "activa" | "expirada" | "borrada";
-
-export interface FilaInvitacion {
-  id: string;
-  titulo: string;
-  diseno: string;
-  disenoNombre: string;
-  slug: string;
-  ruta: string;
-  /** false si la ruta no existe en el sitio (no está en lib/invitaciones.ts). */
-  tienePagina: boolean;
-  estado: EstadoInvitacion;
-  fechaEvento: string;
-  fechaExpiracion: string;
-  /** fecha_expiracion cruda (ISO) para decidir a qué estado vuelve al restaurar. */
-  expiraIso: string | null;
-  creada: string;
-}
+export type { EstadoInvitacion, FilaInvitacion } from "./filaInvitacion";
 
 type Filtro = "todas" | EstadoInvitacion;
 
@@ -150,13 +140,23 @@ function Acciones({
   fila,
   ocupada,
   onAccion,
+  onEditar,
 }: {
   fila: FilaInvitacion;
   ocupada: boolean;
   onAccion: (accion: Accion, fila: FilaInvitacion) => void;
+  onEditar: (fila: FilaInvitacion) => void;
 }) {
   return (
     <div className="inv-acciones">
+      <button
+        type="button"
+        className="inv-accion"
+        disabled={ocupada}
+        onClick={() => onEditar(fila)}
+      >
+        Editar
+      </button>
       {accionesPara(fila.estado).map((a) => (
         <button
           key={a}
@@ -187,6 +187,7 @@ export default function TablaInvitaciones({
   } | null>(null);
   const [ejecutando, setEjecutando] = useState(false);
   const [aviso, setAviso] = useState<Aviso>(null);
+  const [editando, setEditando] = useState<FilaInvitacion | null>(null);
 
   // El aviso de éxito se va solo; el de error queda hasta cerrarlo.
   useEffect(() => {
@@ -231,6 +232,20 @@ export default function TablaInvitaciones({
 
   const ocupadaId = ejecutando ? pendiente?.fila.id : undefined;
 
+  const abrirEdicion = useCallback((fila: FilaInvitacion) => {
+    setAviso(null);
+    setEditando(fila);
+  }, []);
+
+  const cerrarEdicion = useCallback(() => setEditando(null), []);
+
+  const edicionGuardada = useCallback((row: InvitacionListaRow) => {
+    const nueva = aFila(row);
+    setFilas((prev) => prev.map((f) => (f.id === nueva.id ? nueva : f)));
+    setEditando(null);
+    setAviso({ tipo: "ok", texto: "Cambios guardados" });
+  }, []);
+
   const conteo = useMemo(() => {
     const c: Record<Filtro, number> = {
       todas: filas.length,
@@ -262,6 +277,14 @@ export default function TablaInvitaciones({
           ejecutando={ejecutando}
           onConfirmar={confirmar}
           onCancelar={cancelar}
+        />
+      )}
+      {editando && (
+        <FormularioEditar
+          key={editando.id}
+          fila={editando}
+          onCerrar={cerrarEdicion}
+          onGuardado={edicionGuardada}
         />
       )}
       {aviso && (
@@ -440,6 +463,7 @@ export default function TablaInvitaciones({
                         fila={f}
                         ocupada={ocupadaId === f.id}
                         onAccion={pedirAccion}
+                        onEditar={abrirEdicion}
                       />
                     </td>
                   </tr>
@@ -512,6 +536,7 @@ export default function TablaInvitaciones({
                     fila={f}
                     ocupada={ocupadaId === f.id}
                     onAccion={pedirAccion}
+                    onEditar={abrirEdicion}
                   />
                 </div>
               </article>

@@ -17,7 +17,7 @@ Las dos migraciones son idempotentes: se pueden volver a correr sin error y sin 
 Crea `public.invitaciones`, una fila por invitación de cliente. La URL pública es `/<diseno>/<slug>`.
 
 - **Identidad**: `id` (uuid), `slug` y `diseno`. La pareja `(diseno, slug)` es única, pero el `slug` solo no lo es: `israel-y-marisol` existe a la vez en Qori, Chosas, Oliva, Playa, etc. El slug solo admite minúsculas, números y guiones (`emilia`, `israel-y-marisol`).
-- **Diseños permitidos** (CHECK): `qori`, `chosas`, `playa`, `oliva`, `tortuga-tropical`, `cabo-azul`, `kpop-guerreras`. Para agregar uno hay que cambiar la restricción `invitaciones_diseno_check` en una migración nueva.
+- **Diseños permitidos** (CHECK): `qori`, `chosas`, `playa`, `oliva`, `tortuga-tropical`, `cabo-azul`, `kpop-guerreras`, y desde `003_disenos_chocolatada_conejito.sql` también `chocolatada` y `conejito` (correrla en el SQL Editor). Para agregar uno hay que cambiar la restricción `invitaciones_diseno_check` en una migración nueva y sumarlo a `DISENOS_VALIDOS` en `app/admin/edicionInvitacion.ts`.
 - **Ciclo de vida**: `estado` es `activa` (default), `expirada` o `borrada` (CHECK).
   - `fecha_evento` es obligatoria.
   - `fecha_expiracion` se calcula sola como `fecha_evento + 3 días` si se deja vacía. Si se mueve la fecha del evento y la expiración era la automática, se recalcula. Si se había fijado a mano, se respeta.
