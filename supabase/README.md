@@ -7,8 +7,10 @@ Proyecto Supabase: `chbtejzilpvakdjevxnw`.
 | `setup.sql` | Esquema histórico de la tabla `photos` y del bucket `wedding-photos` (galerías). No cambia con estas migraciones. |
 | `migrations/001_invitaciones.sql` | Tabla `invitaciones`: columnas, restricciones, índices, triggers, RLS y la función `expirar_invitaciones()`. |
 | `migrations/002_seed_invitaciones.sql` | Carga las 3 invitaciones de cliente que hoy viven en el código. |
+| `migrations/003_disenos_chocolatada_conejito.sql` | Agrega `chocolatada` y `conejito` al CHECK de `diseno`. |
+| `migrations/004_cron_expiracion.sql` | Activa pg_cron y programa `expirar_invitaciones()` todos los días a las 10:00 UTC (5:00 a.m. Lima). |
 
-Las dos migraciones son idempotentes: se pueden volver a correr sin error y sin duplicar filas.
+Todas las migraciones son idempotentes: se pueden volver a correr sin error y sin duplicar filas ni jobs.
 
 ## Qué hace cada migración
 
@@ -103,7 +105,77 @@ update public.invitaciones
  where diseno = 'qori' and slug = 'israel-y-marisol';
 ```
 
-Más adelante se programará con pg_cron (por ejemplo, una vez al día), pero eso no forma parte de esta migración.
+Desde la migración 004 corre sola una vez al día con pg_cron: ver "Expiración automática (pg_cron)" más abajo.
+
+## Expiración automática (pg_cron)
+
+`migrations/004_cron_expiracion.sql` programa `expirar_invitaciones()` para que corra sola **todos los días a las 10:00 UTC, que son las 5:00 a.m. en Lima** (Perú es UTC-5 todo el año). El job se llama `expirar-invitaciones` y corre con el rol `postgres`, el que lo programa desde el SQL Editor y dueño de la función.
+
+**Antes de correrla**: en la primera corrida del cron (la mañana siguiente), toda invitación `activa` con la fecha de expiración vencida pasa a `expirada`. Al 26 dic 2026 eso incluye las 3 del seed. Si alguna debe seguir visible, primero cámbiale la fecha de expiración desde el panel (`/admin` → Editar).
+
+### Cómo correrla
+
+1. **SQL Editor** → **New query** → pegar `supabase/migrations/004_cron_expiracion.sql` completo → **Run**. Debe responder con una fila con el número del job (`schedule` = 1, 2...).
+2. Si da error en `create extension` (por ejemplo, de permisos), activar la extensión desde el dashboard, en **Database → Extensions**: buscar **pg_cron** y encenderla (o **Integrations → Cron → Enable**). Después volver a correr el archivo completo: el `create extension if not exists` ya no hace nada y sigue con el resto.
+
+### Verificar que el job quedó programado
+
+```sql
+select jobid, jobname, schedule, command, username, active
+from cron.job
+where jobname = 'expirar-invitaciones';
+```
+
+Debe salir una sola fila con `schedule = '0 10 * * *'`, `username = 'postgres'` y `active = true`.
+
+### Ver el historial de corridas
+
+```sql
+select d.start_time, d.end_time, d.status, d.return_message
+from cron.job_run_details d
+join cron.job j on j.jobid = d.jobid
+where j.jobname = 'expirar-invitaciones'
+order by d.start_time desc
+limit 20;
+```
+
+`status = 'succeeded'` significa que corrió bien. Si dice `failed`, el motivo está en `return_message`. Las horas están en UTC: una corrida a las `10:00:00+00` son las 5:00 a.m. en Lima. El historial no muestra cuántas filas cambió cada corrida: para eso mirar los estados en la tabla. Hasta que pase la primera corrida (la mañana siguiente), esta consulta no devuelve nada.
+
+### Correrla una vez a mano para probar
+
+No hace falta esperar al cron:
+
+```sql
+select * from public.expirar_invitaciones();
+-- expiradas | borradas
+```
+
+Hace exactamente lo mismo que hará el cron cada día. Para ver el resultado:
+
+```sql
+select diseno, slug, estado, fecha_expiracion, expirada_en
+from public.invitaciones
+order by fecha_evento desc;
+```
+
+### Desprogramar el job
+
+```sql
+select cron.unschedule('expirar-invitaciones');
+```
+
+La función y las invitaciones no cambian: solo deja de correr sola. Para volver a programarla, correr de nuevo la 004.
+
+### Cambiar el horario
+
+Volver a correr la 004 con otro horario en `cron.schedule` (formato cron, en UTC), o:
+
+```sql
+select cron.alter_job(
+  (select jobid from cron.job where jobname = 'expirar-invitaciones'),
+  schedule := '0 11 * * *'   -- 6:00 a.m. Lima
+);
+```
 
 ## Políticas RLS y permisos
 
@@ -120,7 +192,7 @@ RLS está activado en `invitaciones`. Los roles son los de Supabase: `anon` es l
 
 - **Las `borrada` no son visibles para el público**: no hay ninguna política de `anon` que las cubra.
 - **El público nunca escribe**. Además de no tener políticas de escritura, `anon` solo tiene permiso de tabla `SELECT`, así que aunque alguien desactivara RLS por error, igual no podría escribir.
-- **`expirar_invitaciones()`** es `SECURITY DEFINER` (salta RLS para poder actualizar todo), por eso `anon` no puede ejecutarla por `/rest/v1/rpc`. Pueden ejecutarla `authenticated`, el SQL Editor y, más adelante, el cron.
+- **`expirar_invitaciones()`** es `SECURITY DEFINER` (salta RLS para poder actualizar todo), por eso `anon` no puede ejecutarla por `/rest/v1/rpc`. Pueden ejecutarla `authenticated`, el SQL Editor y el cron de la 004 (rol `postgres`).
 - La **service role key** salta RLS siempre (así funciona Supabase). Solo debe usarse en el servidor, nunca en el navegador.
 
 ## Verificación local

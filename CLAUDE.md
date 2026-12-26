@@ -224,6 +224,7 @@ Negocio de invitaciones digitales. `/` es el catálogo de diseños (fondo verde 
 
 ## Pendientes
 
+- [ ] **Correr `supabase/migrations/004_cron_expiracion.sql`** en el SQL Editor (pg_cron: `expirar_invitaciones()` todos los días a las 10:00 UTC = 5:00 a.m. Lima, job `expirar-invitaciones` con rol `postgres`; verificación e historial en `supabase/README.md`). OJO: la primera corrida pasa a `expirada` toda activa con la expiración vencida. Se eligió pg_cron en vez de un cron de Vercel (26 dic 2026); `/api/cleanup-expired` (fotos) sigue sin cron
 - [ ] **Correr `supabase/migrations/003_disenos_chocolatada_conejito.sql`** en el SQL Editor (agrega chocolatada y conejito al CHECK de `diseno`; sin ella el formulario de edición del panel no puede guardar esos diseños)
 - [ ] **Correr `supabase/migrations/001_invitaciones.sql` y luego `002_seed_invitaciones.sql`** en el SQL Editor, y desactivar "Allow new users to sign up" en Authentication (ver `supabase/README.md`)
 - [ ] **Ejecutar la migración `invitation`** (final de `supabase/setup.sql`) — al 8 sep 2026 la columna NO existe. **Es bloqueante**: por decisión del usuario la galería NO tiene fallback, así que hasta ejecutarla las 6 galerías muestran el aviso "No pudimos cargar los recuerdos" (error 42703). Correrla ANTES de que termine el deploy
