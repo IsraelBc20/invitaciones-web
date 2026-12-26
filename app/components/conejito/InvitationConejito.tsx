@@ -8,78 +8,25 @@
 //
 // Demo (/conejito) y cliente (/conejito/kai-ming) comparten imágenes, video y
 // botón y canción; solo cambian el WhatsApp del RSVP y los datos de la alcancía
-// (DATOS_DEMO / CLIENTES).
+// (DATOS_DEMO / CLIENTES, en datosConejito.ts). Una página puede pasar `datos`
+// ya armados (p. ej. leídos de Supabase, ver /conejito/prueba).
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import { Check, Copy, Heart, MapPin, Music, Send, VolumeX, X } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
 import { precargarMusica, useMusic } from "@/app/components/shared/useMusic";
+import { CLIENTES, DATOS_DEMO, PHOTOS, type DatosInvitacion } from "./datosConejito";
 
 // ─── Datos editables ─────────────────────────────────────────────────────────
 
 export const DESIGN_ID = "conejito";
 
-/** Imágenes, video y botón del diseño (compartidos por demo y clientes). */
-const PHOTOS = "/babyshower/conejito-demo/photos";
-
-/** Fecha del baby shower: 19 dic 2026, 7:30 p.m. hora Perú. */
-const EVENTO_ISO = "2026-12-19T19:30:00-05:00";
-
-// Formato "search" con coordenadas: abre directo en Google Maps (el enlace
-// corto maps.app.goo.gl mostraba el diálogo "Abrir con...").
-const MAPS_URL = "https://www.google.com/maps/search/?api=1&query=-11.489474,-77.206253";
-
 /** Canción de fondo (demo y clientes). Arranca con "Abrir Invitación". */
 const MUSIC_SRC = `${PHOTOS}/conejito.mp3`;
 
-/**
- * Mensaje prellenado del botón "Confirmar" (sección 5), dirigido a la mamá.
- * Lleva emojis por pedido expreso del usuario (14 dic 2026): es una excepción a
- * la regla del proyecto, como el mensaje de fam-barrientos. Van como códigos
- * Unicode para que el archivo no tenga emojis escritos:
- *   \u{1F970} = cara con corazones · \u{1F499} = corazón azul
- *   \u{1F37C} = biberón · \u2728 = destellos
- * Los \n son saltos de línea; Rsvp lo codifica con encodeURIComponent.
- */
-const MENSAJE_RSVP =
-  "¡Hola, Mei! \u{1F970}\n" +
-  "Muchas gracias por la invitación.\n" +
-  "¡Claro que estaré presente para acompañarte en este momento tan especial! \u{1F499}\n" +
-  "Te deseo muchísimas felicidades en esta hermosa etapa que comienzas junto a Kai Ming.\n" +
-  "¡Que venga llena de mucho amor, alegría y bendiciones! \u{1F37C}\u2728";
-
 /** WhatsApp del negocio, para el botón del banner de demo. */
 const WHATSAPP_NEGOCIO = "51993092110";
-
-interface DatosInvitacion {
-  /** WhatsApp del botón "Confirmar": código de país + número, sin "+". */
-  whatsapp: string;
-  /** Imagen del QR de Yape. */
-  qrSrc: string;
-  /** Número de Yape (se muestra y se copia tal cual). */
-  yape: string;
-  /** null = no mostrar la parte de cuenta bancaria. */
-  cuenta: { numero: string; cci: string } | null;
-}
-
-/** Demo: datos FICTICIOS. */
-const DATOS_DEMO: DatosInvitacion = {
-  whatsapp: "51993092110",
-  qrSrc: `${PHOTOS}/qr-yape.png`,
-  yape: "993092110",
-  cuenta: { numero: "191-1234567890-0-12", cci: "002-191-001234567890-12" },
-};
-
-/** Clientes reales, por slug de su ruta (/conejito/<slug>). */
-const CLIENTES: Record<string, DatosInvitacion> = {
-  "kai-ming": {
-    whatsapp: "51992841590",
-    qrSrc: "/babyshower/conejito/kai-ming/qr-yape.png",
-    yape: "992841590",
-    cuenta: null,
-  },
-};
 
 // ─── Estilo ──────────────────────────────────────────────────────────────────
 
@@ -337,8 +284,8 @@ function useCuentaRegresiva(iso: string) {
 
 const dos = (n: number) => String(n).padStart(2, "0");
 
-function Contador() {
-  const t = useCuentaRegresiva(EVENTO_ISO);
+function Contador({ eventoIso }: { eventoIso: string }) {
+  const t = useCuentaRegresiva(eventoIso);
   const partes = [
     { valor: t.dias, label: "Días" },
     { valor: t.horas, label: "Horas" },
@@ -658,8 +605,8 @@ function ModalAlcancia({ datos, onClose }: { datos: DatosInvitacion; onClose: ()
 
 // ─── Sección 5: RSVP ─────────────────────────────────────────────────────────
 
-function Rsvp({ whatsapp }: { whatsapp: string }) {
-  const href = `https://wa.me/${whatsapp}?text=${encodeURIComponent(MENSAJE_RSVP)}`;
+function Rsvp({ whatsapp, mensaje }: { whatsapp: string; mensaje: string }) {
+  const href = `https://wa.me/${whatsapp}?text=${encodeURIComponent(mensaje)}`;
   return (
     <div
       style={{
@@ -728,12 +675,18 @@ function MusicaFab({ playing, onToggle }: { playing: boolean; onToggle: () => vo
 export default function InvitationConejito({
   demo = false,
   cliente,
+  datos: datosProp,
 }: {
   demo?: boolean;
   /** Slug del cliente en CLIENTES (p. ej. "kai-ming"). Sin él, datos de la demo. */
   cliente?: string;
+  /**
+   * Datos ya armados por la página (p. ej. de Supabase con respaldo del código,
+   * ver conejitoDesdeDb). Si viene, manda sobre `cliente`.
+   */
+  datos?: DatosInvitacion;
 }) {
-  const datos = (cliente && CLIENTES[cliente]) || DATOS_DEMO;
+  const datos = datosProp ?? ((cliente && CLIENTES[cliente]) || DATOS_DEMO);
   // intro (scroll bloqueado) → bajando (animación hacia la sección 1) →
   // abierta (la intro ya no existe). No hay vuelta atrás salvo recargando.
   const [fase, setFase] = useState<"intro" | "bajando" | "abierta">("intro");
@@ -826,9 +779,9 @@ export default function InvitationConejito({
         <Seccion n={2} alt="Baby Shower de Kai Ming" />
 
         <Seccion n={3} alt="Solo falta. 19 de diciembre, 7:30 p.m., La casa del Maestro">
-          <Contador />
+          <Contador eventoIso={datos.eventoIso} />
           <div style={{ position: "absolute", top: "77.5%", left: 0, right: 0, display: "flex", justifyContent: "center" }}>
-            <a href={MAPS_URL} target="_blank" rel="noopener noreferrer" className="conejito-btn" style={botonMarron}>
+            <a href={datos.mapsUrl} target="_blank" rel="noopener noreferrer" className="conejito-btn" style={botonMarron}>
               <MapPin size="1em" aria-hidden="true" />
               Ver Ubicación
             </a>
@@ -866,7 +819,7 @@ export default function InvitationConejito({
         </Seccion>
 
         <Seccion n={5} alt="¿Nos acompañas? Confírmanos tu asistencia antes del 17 de diciembre">
-          <Rsvp whatsapp={datos.whatsapp} />
+          <Rsvp whatsapp={datos.whatsapp} mensaje={datos.mensajeRsvp} />
         </Seccion>
 
         <Seccion n={6} alt="Te esperamos" />
