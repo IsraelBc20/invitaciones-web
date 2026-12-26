@@ -12,11 +12,11 @@
 // ya armados (p. ej. leídos de Supabase, ver /conejito/prueba).
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import Image from "next/image";
 import { Check, Copy, Heart, MapPin, Music, Send, VolumeX, X } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
 import { precargarMusica, useMusic } from "@/app/components/shared/useMusic";
 import { CLIENTES, DATOS_DEMO, PHOTOS, type DatosInvitacion } from "./datosConejito";
+import { ImagenConRespaldo, urlSlot, type MapaImagenes } from "@/app/components/shared/imagenesSlots";
 
 // ─── Datos editables ─────────────────────────────────────────────────────────
 
@@ -68,16 +68,21 @@ function Seccion({
   alt,
   children,
   lazy = true,
+  imagenes,
 }: {
   n: number;
   alt: string;
   children?: React.ReactNode;
   lazy?: boolean;
+  /** Mapa rol → URL (slot "seccion-<n>"); sin él, la imagen de siempre. */
+  imagenes?: MapaImagenes;
 }) {
+  const respaldo = `${PHOTOS}/conejito${n}.png`;
   return (
     <section style={{ position: "relative", width: "100%", containerType: "inline-size" }}>
-      <Image
-        src={`${PHOTOS}/conejito${n}.png`}
+      <ImagenConRespaldo
+        src={urlSlot(imagenes, `seccion-${n}`, respaldo)}
+        respaldo={respaldo}
         alt={alt}
         width={1080}
         height={1920}
@@ -445,14 +450,22 @@ function FilaCopiar({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   );
 }
 
-function QrYape({ src }: { src: string }) {
+function QrYape({ src, respaldo }: { src: string; respaldo: string }) {
   const [falta, setFalta] = useState(false);
+  // Si falla la imagen del mapa (Supabase), se prueba la de public/; si
+  // también falla (o no había otra), el recuadro "Aquí va el QR de Yape".
+  const [usarRespaldo, setUsarRespaldo] = useState(false);
+  const actual = usarRespaldo ? respaldo : src;
   const ref = useRef<HTMLImageElement>(null);
+  const fallo = useCallback(() => {
+    if (actual !== respaldo) setUsarRespaldo(true);
+    else setFalta(true);
+  }, [actual, respaldo]);
   // Un error antes de hidratar no dispara onError: se revisa al montar.
   useEffect(() => {
     const img = ref.current;
-    if (img && img.complete && img.naturalWidth === 0) setFalta(true);
-  }, []);
+    if (img && img.complete && img.naturalWidth === 0) fallo();
+  }, [fallo]);
 
   if (falta) {
     return (
@@ -478,9 +491,9 @@ function QrYape({ src }: { src: string }) {
     // eslint-disable-next-line @next/next/no-img-element
     <img
       ref={ref}
-      src={src}
+      src={actual}
       alt="Código QR de Yape"
-      onError={() => setFalta(true)}
+      onError={fallo}
       style={{
         display: "block",
         width: 190,
@@ -496,7 +509,15 @@ function QrYape({ src }: { src: string }) {
   );
 }
 
-function ModalAlcancia({ datos, onClose }: { datos: DatosInvitacion; onClose: () => void }) {
+function ModalAlcancia({
+  datos,
+  onClose,
+  imagenes,
+}: {
+  datos: DatosInvitacion;
+  onClose: () => void;
+  imagenes?: MapaImagenes;
+}) {
   const cerrarRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -587,7 +608,7 @@ function ModalAlcancia({ datos, onClose }: { datos: DatosInvitacion; onClose: ()
           {datos.cuenta ? " o por transferencia" : ""}.
         </p>
 
-        <QrYape src={datos.qrSrc} />
+        <QrYape src={urlSlot(imagenes, "qr-yape", datos.qrSrc)} respaldo={datos.qrSrc} />
 
         <div style={{ display: "grid", gap: 10, marginTop: 18 }}>
           <FilaCopiar etiqueta="Yape" valor={datos.yape} />
@@ -676,6 +697,7 @@ export default function InvitationConejito({
   demo = false,
   cliente,
   datos: datosProp,
+  imagenes,
 }: {
   demo?: boolean;
   /** Slug del cliente en CLIENTES (p. ej. "kai-ming"). Sin él, datos de la demo. */
@@ -685,6 +707,13 @@ export default function InvitationConejito({
    * ver conejitoDesdeDb). Si viene, manda sobre `cliente`.
    */
   datos?: DatosInvitacion;
+  /**
+   * Imágenes personalizadas ya resueltas en el servidor: rol → URL (roles de
+   * lib/slotsImagenes.ts: seccion-1..6, boton-modal, qr-yape). Opcional: sin
+   * él, o sin un rol, se usa la imagen de public/ de siempre, que además es el
+   * respaldo si la del mapa no carga.
+   */
+  imagenes?: MapaImagenes;
 }) {
   const datos = datosProp ?? ((cliente && CLIENTES[cliente]) || DATOS_DEMO);
   // intro (scroll bloqueado) → bajando (animación hacia la sección 1) →
@@ -775,10 +804,10 @@ export default function InvitationConejito({
       {/* Las 6 imágenes pegadas, sin separación: ya traen su propio fondo.
           inert mientras está la intro: el teclado no entra a lo de abajo. */}
       <main inert={fase === "intro"} style={{ display: "flex", flexDirection: "column" }}>
-        <Seccion n={1} lazy={false} alt="Kai Ming. El pequeño guerrero dragón está en camino" />
-        <Seccion n={2} alt="Baby Shower de Kai Ming" />
+        <Seccion n={1} imagenes={imagenes} lazy={false} alt="Kai Ming. El pequeño guerrero dragón está en camino" />
+        <Seccion n={2} imagenes={imagenes} alt="Baby Shower de Kai Ming" />
 
-        <Seccion n={3} alt="Solo falta. 19 de diciembre, 7:30 p.m., La casa del Maestro">
+        <Seccion n={3} imagenes={imagenes} alt="Solo falta. 19 de diciembre, 7:30 p.m., La casa del Maestro">
           <Contador eventoIso={datos.eventoIso} />
           <div style={{ position: "absolute", top: "77.5%", left: 0, right: 0, display: "flex", justifyContent: "center" }}>
             <a href={datos.mapsUrl} target="_blank" rel="noopener noreferrer" className="conejito-btn" style={botonMarron}>
@@ -788,7 +817,7 @@ export default function InvitationConejito({
           </div>
         </Seccion>
 
-        <Seccion n={4} alt="Un detalle para Kai. Lo que más necesita: pañales talla M o G, ropita de 3 a 9 meses, cuidado e higiene">
+        <Seccion n={4} imagenes={imagenes} alt="Un detalle para Kai. Lo que más necesita: pañales talla M o G, ropita de 3 a 9 meses, cuidado e higiene">
           <button
             type="button"
             className="conejito-alcancia"
@@ -807,8 +836,9 @@ export default function InvitationConejito({
               cursor: "pointer",
             }}
           >
-            <Image
-              src={`${PHOTOS}/boton-modal.png`}
+            <ImagenConRespaldo
+              src={urlSlot(imagenes, "boton-modal", `${PHOTOS}/boton-modal.png`)}
+              respaldo={`${PHOTOS}/boton-modal.png`}
               alt=""
               width={773}
               height={209}
@@ -818,15 +848,15 @@ export default function InvitationConejito({
           </button>
         </Seccion>
 
-        <Seccion n={5} alt="¿Nos acompañas? Confírmanos tu asistencia antes del 17 de diciembre">
+        <Seccion n={5} imagenes={imagenes} alt="¿Nos acompañas? Confírmanos tu asistencia antes del 17 de diciembre">
           <Rsvp whatsapp={datos.whatsapp} mensaje={datos.mensajeRsvp} />
         </Seccion>
 
-        <Seccion n={6} alt="Te esperamos" />
+        <Seccion n={6} imagenes={imagenes} alt="Te esperamos" />
       </main>
 
       {fase !== "intro" && <MusicaFab playing={musica.playing} onToggle={musica.toggle} />}
-      {modal && <ModalAlcancia datos={datos} onClose={cerrarModal} />}
+      {modal && <ModalAlcancia datos={datos} onClose={cerrarModal} imagenes={imagenes} />}
     </div>
   );
 }
