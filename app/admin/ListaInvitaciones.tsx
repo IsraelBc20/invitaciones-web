@@ -3,7 +3,7 @@
 // borradas. Corre en el servidor; las fechas se formatean aquí (zona de Lima)
 // para que el HTML del servidor y el del navegador sean idénticos.
 //
-// Solo lectura (etapa 2). Las acciones llegan en la etapa 3.
+// Las acciones (etapa 3A) corren en el navegador: ver accionesInvitacion.ts.
 
 import { createClient } from "@/lib/supabase/server";
 import { designs } from "@/lib/designs";
@@ -63,6 +63,7 @@ function aFila(r: InvitacionRow): FilaInvitacion {
     estado: r.estado,
     fechaEvento: fecha(r.fecha_evento, true),
     fechaExpiracion: fecha(r.fecha_expiracion, true),
+    expiraIso: r.fecha_expiracion,
     creada: fecha(r.created_at, false),
   };
 }
