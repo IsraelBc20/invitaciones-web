@@ -23,26 +23,34 @@ export function urlSlot(imagenes: MapaImagenes | undefined, rol: string, respald
   return typeof url === "string" && url !== "" ? url : respaldo;
 }
 
+/** URLs distintas, en orden, sin vacías. */
+export function cadenaUrls(urls: readonly string[]): string[] {
+  return urls.filter((u, i) => u !== "" && urls.indexOf(u) === i);
+}
+
 /**
- * next/image con respaldo: si `src` falla, muestra `respaldo`. next/image
- * ya re-dispara el onError de un fallo previo a la hidratación (reasigna el
- * src al montar), así que no hace falta revisarlo a mano.
+ * next/image con respaldo: si `src` falla, muestra `respaldo` (o el
+ * siguiente de la lista, si es una lista). next/image ya re-dispara el
+ * onError de un fallo previo a la hidratación (reasigna el src al montar),
+ * así que no hace falta revisarlo a mano. Sin otra URL a la que pasar, no se
+ * le pone onError (igual que una <Image> común).
  */
 export function ImagenConRespaldo({
   src,
   respaldo,
   ...props
-}: Omit<ImageProps, "src" | "onError"> & { src: string; respaldo: string }) {
-  // Se guarda QUÉ src falló: si después llega otro src, se vuelve a probar.
-  const [fallida, setFallida] = useState<string | null>(null);
-  const actual = fallida === src ? respaldo : src;
-  const conRespaldo = actual !== respaldo;
+}: Omit<ImageProps, "src" | "onError"> & { src: string; respaldo: string | readonly string[] }) {
+  const cadena = cadenaUrls([src, ...(typeof respaldo === "string" ? [respaldo] : respaldo)]);
+  // Se guardan las URLs que fallaron: si después llega otro src, se prueba.
+  const [fallidas, setFallidas] = useState<readonly string[]>([]);
+  const actual = cadena.find((u) => !fallidas.includes(u)) ?? cadena[cadena.length - 1];
+  const hayOtra = cadena.indexOf(actual) < cadena.length - 1;
   return (
     // eslint-disable-next-line jsx-a11y/alt-text -- el alt viene en props
     <Image
       {...props}
       src={actual}
-      onError={conRespaldo ? () => setFallida(src) : undefined}
+      onError={hayOtra ? () => setFallidas((f) => [...f, actual]) : undefined}
     />
   );
 }

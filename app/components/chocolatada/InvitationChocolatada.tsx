@@ -6,12 +6,12 @@
 // reproductor encima, y seccion-2.png sola).
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { getMusicAudio, precargarMusica, useMusic } from "@/app/components/shared/useMusic";
 import { ChevronLeft, ChevronRight, Images, Snowflake, X, ZoomIn } from "lucide-react";
 import WhatsAppButton from "@/app/components/shared/WhatsAppButton";
 import { venueFor, VENUE_FAM_BARRIENTOS } from "@/lib/venue";
+import { cadenaUrls, ImagenConRespaldo, urlSlot, type MapaImagenes } from "@/app/components/shared/imagenesSlots";
 
 const WHATSAPP = "51993092110";
 const DEMO_PHOTOS_PATH = "/chocolatada-demo/photos";
@@ -153,12 +153,15 @@ function ConTilde({ vocal }: { vocal: string }) {
 function Gate({
   familia,
   photosPath,
+  imagenes,
   botonTop,
   saliendo,
   onOpen,
 }: {
   familia: [string, string];
   photosPath: string;
+  /** Slot "portada" (ver InvitationChocolatada). */
+  imagenes?: MapaImagenes;
   /** Alto del botón en % de intro.png (cada intro tiene el título en otro lugar). */
   botonTop: string;
   /** Tocaron "Abrir invitación": la imagen se desvanece al crema del fondo. */
@@ -207,8 +210,11 @@ function Gate({
           containerType: "inline-size",
         }}
       >
-        <Image
-          src={`${photosPath}/intro.png`}
+        {/* Respaldo (26 dic 2026; antes no tenía): si falla la del mapa, la
+            de photosPath; si falla esa, la de la demo. */}
+        <ImagenConRespaldo
+          src={urlSlot(imagenes, "portada", `${photosPath}/intro.png`)}
+          respaldo={[`${photosPath}/intro.png`, `${DEMO_PHOTOS_PATH}/intro.png`]}
           alt={`${familia.join(" ")}: invitación a la chocolatada navideña`}
           fill
           sizes="(max-width: 430px) 100vw, 430px"
@@ -592,34 +598,48 @@ function ImagenSeccion({
   alt,
   eager = false,
   carpeta = DEMO_PHOTOS_PATH,
+  src,
 }: {
   file: string;
   alt: string;
   eager?: boolean;
   carpeta?: string;
+  /**
+   * URL del slot ya resuelta (mapa de imágenes, 26 dic 2026). Sin ella,
+   * `carpeta/file`. Si falla, se pasa a `carpeta/file` y después a la demo.
+   */
+  src?: string;
 }) {
   const ref = useRef<HTMLImageElement>(null);
-  const respaldo = `${DEMO_PHOTOS_PATH}/${file}`;
+  const propia = `${carpeta}/${file}`;
+  const principal = src ?? propia;
+  const clave = cadenaUrls([principal, propia, `${DEMO_PHOTOS_PATH}/${file}`]).join("|");
+  // Pasa a la siguiente URL de la cadena (escribiendo el src en el DOM).
+  const siguiente = useCallback(
+    (img: HTMLImageElement) => {
+      const cadena = clave.split("|");
+      const i = cadena.findIndex((u) => new URL(u, document.baseURI).href === img.src);
+      if (i >= 0 && i < cadena.length - 1) img.src = cadena[i + 1];
+    },
+    [clave],
+  );
   // Si falló antes de que React hidratara, onError ya no dispara: se revisa al
   // montar y se cambia el src directo en el DOM.
   useEffect(() => {
     const img = ref.current;
-    if (img && img.complete && img.naturalWidth === 0 && !img.src.endsWith(respaldo)) img.src = respaldo;
-  }, [respaldo]);
+    if (img && img.complete && img.naturalWidth === 0) siguiente(img);
+  }, [siguiente]);
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       ref={ref}
-      src={`${carpeta}/${file}`}
+      src={principal}
       alt={alt}
       width={PROPORCION[file]?.[0]}
       height={PROPORCION[file]?.[1]}
       draggable={false}
       loading={eager ? "eager" : "lazy"}
-      onError={(e) => {
-        const img = e.currentTarget;
-        if (!img.src.endsWith(respaldo)) img.src = respaldo;
-      }}
+      onError={(e) => siguiente(e.currentTarget)}
       style={{ display: "block", width: "100%", height: "auto" }}
     />
   );
@@ -634,6 +654,7 @@ function ImagenSeccion({
  */
 function Seccion1({
   photosPath,
+  imagenes,
   hora,
   musicSrc,
   audioOk,
@@ -641,6 +662,7 @@ function Seccion1({
 }: {
   hora: string;
   photosPath: string;
+  imagenes?: MapaImagenes;
   musicSrc: string;
   audioOk: boolean;
   onVisible: (visible: boolean) => void;
@@ -670,6 +692,7 @@ function Seccion1({
         <ImagenSeccion
           file="seccion-1.png"
           carpeta={photosPath}
+          src={urlSlot(imagenes, "seccion-1", `${photosPath}/seccion-1.png`)}
           alt={`Querida Familia: con gran alegría los invitamos a nuestra Chocolatada Familiar, domingo 20 de diciembre a las ${hora}`}
           eager
         />
@@ -690,7 +713,7 @@ function Seccion1({
   );
 }
 
-function Seccion2({ photosPath }: { photosPath: string }) {
+function Seccion2({ photosPath, imagenes }: { photosPath: string; imagenes?: MapaImagenes }) {
   return (
     <section aria-label="Lo más importante es estar juntos" style={{ position: "relative" }}>
       <Cielo estrellas={CIELOS.importante} />
@@ -699,6 +722,7 @@ function Seccion2({ photosPath }: { photosPath: string }) {
       <ImagenSeccion
         file="seccion-2.png"
         carpeta={photosPath}
+        src={urlSlot(imagenes, "seccion-2", `${photosPath}/seccion-2.png`)}
         alt="Lo más importante es estar juntos. Los meses pasan volando y la rutina muchas veces nos mantiene ocupados, pero hay algo que nunca debe cambiar: nuestras ganas de seguir siendo familia. Esto se trata de volver a escucharnos reír, darnos ese abrazo que quedó pendiente y recordar que, pase lo que pase, nos tenemos los unos a los otros."
       />
       </div>
@@ -724,10 +748,12 @@ function Seccion2({ photosPath }: { photosPath: string }) {
 function Seccion3({
   demo,
   photosPath,
+  imagenes,
   ubicacion,
 }: {
   demo: boolean;
   photosPath: string;
+  imagenes?: MapaImagenes;
   ubicacion?: UbicacionChocolatada;
 }) {
   const venue = ubicacion ?? venueFor(demo, VENUE_FAM_BARRIENTOS);
@@ -752,7 +778,11 @@ function Seccion3({
       <Cielo estrellas={CIELOS.ubicacion} />
       <Aparecer>
       <div style={{ position: "relative", containerType: "inline-size", width: SECCION_ANCHO, margin: "0 auto" }}>
-        <ImagenSeccion file="seccion-3.png" carpeta={photosPath} alt="La chocolatada será en Av. Las Palmeras 156" />
+        <ImagenSeccion
+          file="seccion-3.png"
+          carpeta={photosPath}
+          src={urlSlot(imagenes, "seccion-3", `${photosPath}/seccion-3.png`)}
+          alt="La chocolatada será en Av. Las Palmeras 156" />
         <div
           style={{
             position: "absolute",
@@ -952,26 +982,50 @@ function useProgresoTira(
 }
 
 /**
- * Qué imágenes existen (true) o fallaron (false); null mientras cargan. Se
- * revisa en el navegador para que la demo, sin fotos, muestre los recuadros
+ * Imagen de slot que se prueba en el navegador (postales y sección 4): la
+ * `principal` (la del mapa de imágenes o, sin mapa, la de siempre) y la
+ * `propia` (la de siempre, en photosPath). Sin mapa son la misma URL.
+ */
+type ImagenSlot = { principal: string; propia: string };
+
+/**
+ * Qué imágenes de slot existen. Se prueba la principal de cada slot y, solo si
+ * falla, la propia (respaldo en el navegador, 26 dic 2026). Sin mapa de
+ * imágenes se prueban exactamente las mismas URLs, en el mismo orden, que
+ * antes. `src(slot)` es la URL a mostrar; `ok(slot)`: true si existe, false
+ * si falló, null mientras carga. Así la demo, sin fotos, muestra los recuadros
  * de ejemplo en vez de imágenes rotas.
  */
-function useImagenesDisponibles(srcs: string[]) {
-  const clave = srcs.join("|");
+function useSlotsDisponibles(slots: ImagenSlot[]) {
   const [estado, setEstado] = useState<Record<string, boolean>>({});
+  const lista = cadenaUrls(
+    slots.flatMap((s) => (estado[s.principal] === false ? [s.principal, s.propia] : [s.principal])),
+  );
+  const clave = lista.join("|");
+  // Cada URL se prueba una sola vez: cuando la lista crece (el respaldo de una
+  // principal que falló), solo se piden las nuevas.
+  const pedidas = useRef(new Set<string>());
+  const vivo = useRef(true);
   useEffect(() => {
-    let vivo = true;
+    vivo.current = true;
     for (const src of clave.split("|")) {
+      if (pedidas.current.has(src)) continue;
+      pedidas.current.add(src);
       const img = new window.Image();
-      img.onload = () => vivo && setEstado((e) => ({ ...e, [src]: true }));
-      img.onerror = () => vivo && setEstado((e) => ({ ...e, [src]: false }));
+      img.onload = () => vivo.current && setEstado((e) => ({ ...e, [src]: true }));
+      img.onerror = () => vivo.current && setEstado((e) => ({ ...e, [src]: false }));
       img.src = src;
     }
     return () => {
-      vivo = false;
+      vivo.current = false;
     };
   }, [clave]);
-  return (src: string): boolean | null => (src in estado ? estado[src] : null);
+  const src = (s: ImagenSlot) => (estado[s.principal] === false ? s.propia : s.principal);
+  const ok = (s: ImagenSlot): boolean | null => {
+    const u = src(s);
+    return u in estado ? estado[u] : null;
+  };
+  return { src, ok };
 }
 
 /** Una postal: marco fondo-foto.png con la foto en el hueco del medio. */
@@ -1268,7 +1322,15 @@ function VisorFotos({ fotos, inicio, onCerrar }: { fotos: string[]; inicio: numb
   );
 }
 
-function Seccion4({ photosPath, recuerdosHref }: { photosPath: string; recuerdosHref?: string }) {
+function Seccion4({
+  photosPath,
+  imagenes,
+  recuerdosHref,
+}: {
+  photosPath: string;
+  imagenes?: MapaImagenes;
+  recuerdosHref?: string;
+}) {
   const seccionRef = useRef<HTMLElement>(null);
   const bloqueRef = useRef<HTMLDivElement>(null);
   const tiraRef = useRef<HTMLDivElement>(null);
@@ -1276,10 +1338,18 @@ function Seccion4({ photosPath, recuerdosHref }: { photosPath: string; recuerdos
     if (tiraRef.current) tiraRef.current.style.transform = transformTira(p);
   }, []);
   useProgresoTira(seccionRef, bloqueRef, aplicar);
-  const marco = `${photosPath}/fondo-foto.png`;
-  const fotos = POSTALES.map((f) => `${photosPath}/${f}`);
-  const disponible = useImagenesDisponibles([marco, ...fotos]);
-  const fotosOk = fotos.filter((f) => disponible(f) === true);
+  // Slots "fondo-foto" y "postal-1".."postal-5" (mapa de imágenes); sin
+  // mapa, los archivos de photosPath de siempre.
+  const marcoPropio = `${photosPath}/fondo-foto.png`;
+  const marcoSlot: ImagenSlot = { principal: urlSlot(imagenes, "fondo-foto", marcoPropio), propia: marcoPropio };
+  const postales: ImagenSlot[] = POSTALES.map((f, k) => {
+    const propia = `${photosPath}/${f}`;
+    return { principal: urlSlot(imagenes, `postal-${k + 1}`, propia), propia };
+  });
+  const disponibles = useSlotsDisponibles([marcoSlot, ...postales]);
+  const marco = disponibles.src(marcoSlot);
+  const fotos = postales.map(disponibles.src);
+  const fotosOk = postales.filter((p) => disponibles.ok(p) === true).map(disponibles.src);
   const [visor, setVisor] = useState<number | null>(null);
   const capa: React.CSSProperties = { position: "absolute", display: "block", height: "auto", pointerEvents: "none" };
 
@@ -1379,13 +1449,13 @@ function Seccion4({ photosPath, recuerdosHref }: { photosPath: string; recuerdos
             }}
           >
             {fotos.map((foto, k) => (
-              <div key={foto} style={{ marginTop: k ? u(POSTAL_GAP) : 0 }}>
+              <div key={postales[k].principal} style={{ marginTop: k ? u(POSTAL_GAP) : 0 }}>
                 <Postal
                   marco={marco}
                   foto={foto}
                   numero={k + 1}
-                  marcoOk={disponible(marco)}
-                  fotoOk={disponible(foto)}
+                  marcoOk={disponibles.ok(marcoSlot)}
+                  fotoOk={disponibles.ok(postales[k])}
                   pista={k === 0}
                   onAbrir={() => setVisor(fotosOk.indexOf(foto))}
                 />
@@ -1731,16 +1801,21 @@ function FondoFechaGenerico() {
 
 function SeccionFecha({
   photosPath,
+  imagenes,
   eventoIso,
   confirmar,
 }: {
   photosPath: string;
+  imagenes?: MapaImagenes;
   eventoIso: string;
   confirmar: ConfirmarChocolatada;
 }) {
-  const fondo = `${photosPath}/seccion-4.png`;
-  const disponible = useImagenesDisponibles([fondo]);
-  const fondoOk = disponible(fondo);
+  // Slot "seccion-4" (mapa de imágenes); sin mapa, el de photosPath.
+  const fondoPropio = `${photosPath}/seccion-4.png`;
+  const fondoSlot: ImagenSlot = { principal: urlSlot(imagenes, "seccion-4", fondoPropio), propia: fondoPropio };
+  const disponibles = useSlotsDisponibles([fondoSlot]);
+  const fondo = disponibles.src(fondoSlot);
+  const fondoOk = disponibles.ok(fondoSlot);
   const pildoraRef = useRef<HTMLAnchorElement>(null);
   const perroRef = useRef<HTMLImageElement>(null);
   const aplicar = useCallback((p: number) => {
@@ -2194,6 +2269,7 @@ export default function InvitationChocolatada({
   introBotonTop = "56%",
   recuerdosHref,
   ubicacion,
+  imagenes,
 }: {
   demo?: boolean;
   /**
@@ -2235,6 +2311,14 @@ export default function InvitationChocolatada({
    * venueFor(demo, VENUE_FAM_BARRIENTOS) (la demo no la pasa).
    */
   ubicacion?: UbicacionChocolatada;
+  /**
+   * Imágenes personalizadas ya resueltas en el servidor: rol → URL (roles de
+   * lib/slotsImagenes.ts: portada, seccion-1..4, fondo-foto, postal-1..5).
+   * Opcional: sin él, o sin un rol, se usa la imagen de siempre (photosPath,
+   * con la demo de respaldo donde ya la había), que además es el respaldo si
+   * la del mapa no carga (26 dic 2026).
+   */
+  imagenes?: MapaImagenes;
 }) {
   const [opened, setOpened] = useState(false);
   // La invitación se monta detrás de la portada ya desvanecida (ver abrir);
@@ -2275,7 +2359,8 @@ export default function InvitationChocolatada({
     if (saliendo) return;
     const decodificar = IMAGENES_ARRIBA.map((file) => {
       const img = new window.Image();
-      img.src = `${photosPath}/${file}`;
+      // La misma URL que mostrará ImagenSeccion (slot "seccion-1" / "seccion-2").
+      img.src = urlSlot(imagenes, file.replace(/\.png$/, ""), `${photosPath}/${file}`);
       return img.decode().catch(() => {});
     });
     imagenesListas.current = Promise.race([
@@ -2397,17 +2482,17 @@ export default function InvitationChocolatada({
       {montada && (
         <>
           <EstrellaDefs />
-          <Seccion1 photosPath={photosPath} hora={evento.hora} musicSrc={musicSrc} audioOk={audioOk} onVisible={alVerSeccion1} />
-          <Seccion2 photosPath={photosPath} />
-          <Seccion3 demo={demo} photosPath={photosPath} ubicacion={ubicacion} />
-          <Seccion4 photosPath={photosPath} recuerdosHref={recuerdosHref} />
-          <SeccionFecha photosPath={photosPath} eventoIso={evento.iso} confirmar={confirmar ?? confirmarDemo(familia)} />
+          <Seccion1 photosPath={photosPath} imagenes={imagenes} hora={evento.hora} musicSrc={musicSrc} audioOk={audioOk} onVisible={alVerSeccion1} />
+          <Seccion2 photosPath={photosPath} imagenes={imagenes} />
+          <Seccion3 demo={demo} photosPath={photosPath} imagenes={imagenes} ubicacion={ubicacion} />
+          <Seccion4 photosPath={photosPath} imagenes={imagenes} recuerdosHref={recuerdosHref} />
+          <SeccionFecha photosPath={photosPath} imagenes={imagenes} eventoIso={evento.iso} confirmar={confirmar ?? confirmarDemo(familia)} />
           <SeccionFinal />
           {audioOk && <ViniloFlotante src={musicSrc} visible={!seccion1Visible} />}
         </>
       )}
       {!montada && (
-        <Gate familia={familia} photosPath={photosPath} botonTop={introBotonTop} saliendo={saliendo} onOpen={abrir} />
+        <Gate familia={familia} photosPath={photosPath} imagenes={imagenes} botonTop={introBotonTop} saliendo={saliendo} onOpen={abrir} />
       )}
       {/* El mismo elemento pasa de quieto a desvanecerse (ver abrir). */}
       {montada && (!opened || velo) && (

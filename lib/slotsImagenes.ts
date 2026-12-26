@@ -147,6 +147,10 @@ const SLOTS_CONEJITO: readonly SlotImagen[] = [
 // la demo son versiones chicas (seccion-1 435x615, seccion-2 445x659,
 // seccion-3 453x347): sirven de respaldo, pero no se exige subir a ese tamaño.
 
+/** Medida única exigida a las postales nuevas (ver postal-1..5). */
+const POSTAL_ANCHO = 1080;
+const POSTAL_ALTO = 788;
+
 const SLOTS_CHOCOLATADA: readonly SlotImagen[] = [
   {
     // intro.png: 1080x1920 opaca (demo y familia, mismo tamaño). OJO: el
@@ -226,24 +230,21 @@ const SLOTS_CHOCOLATADA: readonly SlotImagen[] = [
     transparente: true,
   },
   // Postales del sobre (foto1..foto5.png). En la postal se muestran con
-  // object-fit: cover (se recortan los costados) y en el visor enteras. Cada
-  // una tiene hoy un tamaño distinto: se exige el de su archivo actual. La
+  // object-fit: cover (se recortan los costados) y en el visor enteras. La
   // demo no tiene fotos (muestra "Foto de ejemplo").
-  ...(
-    [
-      [1, 1080, 805],
-      [2, 1080, 796],
-      [3, 1080, 608],
-      [4, 1024, 674],
-      [5, 1153, 717],
-    ] as const
-  ).map(
-    ([n, ancho, alto]): SlotImagen => ({
+  //
+  // Medida ÚNICA para las 5 (decisión del usuario, 26 dic 2026): 1080x788, la
+  // proporción del hueco del marco (~1,37). Solo se exige a lo que se suba
+  // nuevo. Las postales actuales de la Fam. Barrientos tienen otras medidas
+  // (foto1 1080x805, foto2 1080x796, foto3 1080x608, foto4 1024x674, foto5
+  // 1153x717) y siguen sirviendo de respaldo igual.
+  ...[1, 2, 3, 4, 5].map(
+    (n): SlotImagen => ({
       rol: `postal-${n}`,
       etiqueta: `Postal ${n} (foto del sobre)`,
       respaldo: null,
-      ancho,
-      alto,
+      ancho: POSTAL_ANCHO,
+      alto: POSTAL_ALTO,
       tiposPermitidos: CON_JPEG,
       bytesMax: 6 * MB,
       sinPerdida: false,
@@ -262,7 +263,8 @@ export const SLOTS_IMAGENES: Readonly<Record<DisenoConImagenes, readonly SlotIma
 /**
  * Respaldo propio de las invitaciones de cliente que hoy cargan archivos de su
  * propia carpeta (photosPath) en vez de los del diseño. Clave: "diseno/slug".
- * Manda sobre `respaldo` del slot.
+ * Manda sobre `respaldo` del slot. Un respaldo puede no tener la medida
+ * exigida (las postales de fam-barrientos): la medida es solo para subir.
  */
 export const RESPALDOS_POR_INVITACION: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   "conejito/kai-ming": {
